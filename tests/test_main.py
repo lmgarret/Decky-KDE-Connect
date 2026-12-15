@@ -14,8 +14,11 @@ class FakeSupervisor:
         self.enabled_calls = []
         self.restarted = 0
         self.on_state = None
+        self.enabled = False
+        self.ticks = 0
 
     async def set_enabled(self, on):
+        self.enabled = on
         self.enabled_calls.append(on)
         self.state = "running" if on else "stopped"
         self.bus = "unix:path=/run/user/1000/bus" if on else None
@@ -26,7 +29,7 @@ class FakeSupervisor:
         self.restarted += 1
 
     async def tick(self):
-        pass
+        self.ticks += 1
 
 
 class FakeHelper:
@@ -231,3 +234,36 @@ async def test_unloaded_callables_have_safe_defaults(monkeypatch):
     assert await p.get_incoming_path("x") is None
     assert "bootId" not in await p.get_settings()
     assert (await p.pair("x", "accept"))["ok"] is False
+
+
+async def test_daemon_not_up_yet_is_starting_then_stopped(tmp_path):
+    now = [0.0]
+    emitted = []
+
+    async def emit(event, data):
+        emitted.append((event, data))
+
+    sup = FakeSupervisor()
+    helpers = []
+    b = main.Backend(Settings(tmp_path / "s.json"), sup,
+                     lambda bus, ev, ex: helpers.append(FakeHelper(bus, ev, ex)) or helpers[-1],
+                     emit, logging.getLogger("t"), tmp_path, clock=lambda: now[0])
+    sup.on_state = b.on_state
+    await b.set_enabled(True)
+    h = helpers[-1]
+    h.replies["snapshot"] = {"ok": True, "result": snap(daemon="stopped", announcedName="")}
+    assert (await b.get_snapshot())["daemon"] == "starting"
+    now[0] = main.STARTUP_GRACE - 1
+    await b.tick()
+    assert emitted == [] and sup.ticks == 1
+    now[0] = main.STARTUP_GRACE
+    await b.tick()
+    assert emitted[-1][1]["daemon"] == "stopped"
+    await b.tick()
+    assert len(emitted) == 1  # published once
+    assert (await b.restart_daemon())["ok"]
+    assert (await b.get_snapshot())["daemon"] == "starting"
+    await h.on_event("snapshot", snap())
+    assert emitted[-1][1]["daemon"] == "running"
+    await b.set_enabled(False)
+    assert emitted[-1][1]["daemon"] == "stopped"

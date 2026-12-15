@@ -31,6 +31,7 @@ const LOG_STYLE = {
 function daemonLabel(s: Snapshot): string {
   if (s.daemon === "desktop") return "Managed by Desktop Mode";
   if (s.daemon === "running") return `Running · restarted ${s.restarts ?? 0} times`;
+  if (s.daemon === "starting") return "Starting…";
   return "Stopped";
 }
 

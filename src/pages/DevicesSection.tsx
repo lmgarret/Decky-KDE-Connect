@@ -155,7 +155,12 @@ export function DevicesSection({ snapshot, refresh }: { snapshot: Snapshot; refr
   );
 
   if (snapshot.daemon !== "running") {
-    const line = snapshot.daemon === "desktop" ? "Managed by Desktop Mode" : "KDE Connect is not running";
+    const line =
+      snapshot.daemon === "desktop"
+        ? "Managed by Desktop Mode"
+        : snapshot.daemon === "starting"
+          ? "KDE Connect is starting…"
+          : "KDE Connect is not running";
     return (
       <DialogBody style={BODY_STYLE}>
         {thisDevice}

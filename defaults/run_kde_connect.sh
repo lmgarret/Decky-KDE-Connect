@@ -35,7 +35,9 @@ AS_DECK=(sudo -u "$DECK_USER" env -i
     SHELL=/bin/bash
     XDG_RUNTIME_DIR="$RUNTIME_DIR"
     DISPLAY="$DISPLAY_ARG"
-    DBUS_SESSION_BUS_ADDRESS="$BUS_ADDRESS")
+    DBUS_SESSION_BUS_ADDRESS="$BUS_ADDRESS"
+    # Plugin debug output in kdeconnectd.log (Troubleshooting), e.g. why input or volume fails.
+    QT_LOGGING_RULES="kdeconnect.plugin.*.debug=true")
 
 bus_answers() {
     "${AS_DECK[@]}" dbus-send --session --dest=org.freedesktop.DBus --type=method_call \

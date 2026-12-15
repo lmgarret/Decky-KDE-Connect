@@ -163,6 +163,15 @@ export function Panel() {
         </PanelSectionRow>
       )}
 
+      {enabled && snapshot?.daemon === "starting" && (
+        <PanelSectionRow>
+          <Field
+            label={<span style={{ color: DIM, fontSize: 13 }}>Starting KDE Connect…</span>}
+            bottomSeparator="none"
+          />
+        </PanelSectionRow>
+      )}
+
       {snapshot &&
         panelWarnings(snapshot, enabled).map((w) => (
           <WarningRow key={w.kind === "pairing" ? w.dev.id : "stopped"} w={w} onRestart={restart} />

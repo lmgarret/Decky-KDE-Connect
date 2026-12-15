@@ -13,6 +13,7 @@ import asyncio
 import functools
 import logging
 import pwd
+import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ from kdeconnect_deck.settings import DEFAULTS, Settings, read_boot_id
 
 DECK_USER = "deck"
 TICK = 0.5
+STARTUP_GRACE = 30.0  # seconds a daemon not (yet) on the bus shows as "starting", not "stopped"
 LOG_LINES_DEFAULT = 200
 LOG_LINES_MAX = 500
 DAEMON_LOG = "kdeconnectd.log"
@@ -53,7 +55,7 @@ def empty_snapshot(state: str = "stopped", error: str | None = None, restarts: i
 
 class Backend:
     def __init__(self, settings: Settings, supervisor: Any, helper_factory: HelperFactory, emit: Emit,
-                 log: logging.Logger, log_dir: Path) -> None:
+                 log: logging.Logger, log_dir: Path, clock: Callable[[], float] = time.monotonic) -> None:
         self.settings = settings
         self.supervisor = supervisor
         self._helper_factory = helper_factory
@@ -63,6 +65,9 @@ class Backend:
         self._helper: Any = None
         self._helper_error: str | None = None
         self._helper_lock = asyncio.Lock()
+        self._clock = clock
+        self._waiting_since: float | None = None  # when the daemon was last expected but not on the bus
+        self._last_daemon: str | None = None  # daemon status of the last snapshot handed out
 
     # Helper lifecycle
 
@@ -124,12 +129,37 @@ class Backend:
     def _empty_snapshot(self) -> dict:
         state = self.supervisor.state
         error = self._helper_error if state == "running" else None
-        return empty_snapshot(state, error, self.supervisor.restarts)
+        return self._with_status(empty_snapshot(state, error, self.supervisor.restarts))
 
     def _decorate(self, snap: dict) -> dict:
         if self.supervisor.state != "running":
             return self._empty_snapshot()
-        return {**snap, "restarts": self.supervisor.restarts}
+        return self._with_status({**snap, "restarts": self.supervisor.restarts})
+
+    def _with_status(self, snap: dict) -> dict:
+        """Report a daemon that is enabled but not on the bus yet as "starting" for STARTUP_GRACE.
+
+        Right after the plugin loads, a restart or a crash, kdeconnectd takes a few
+        seconds to come up: that is not worth a red "stopped" warning.
+        """
+        expected = self.supervisor.enabled and self.supervisor.state != "desktop"
+        if snap["daemon"] == "stopped" and expected and not snap.get("error"):
+            now = self._clock()
+            if self._waiting_since is None:
+                self._waiting_since = now
+            if now - self._waiting_since < STARTUP_GRACE:
+                snap = {**snap, "daemon": "starting"}
+        elif snap["daemon"] != "stopped" or not expected:
+            self._waiting_since = None
+        self._last_daemon = snap["daemon"]
+        return snap
+
+    async def tick(self) -> None:
+        """Supervise the daemon; once the grace runs out, publish the real state of a daemon still not up."""
+        await self.supervisor.tick()
+        if (self._last_daemon == "starting" and self._waiting_since is not None
+                and self._clock() - self._waiting_since >= STARTUP_GRACE):
+            await self._emit("snapshot", await self.get_snapshot())
 
     async def get_snapshot(self) -> dict:
         r = await self._request("snapshot")
@@ -195,6 +225,7 @@ class Backend:
         return OK
 
     async def restart_daemon(self) -> dict:
+        self._waiting_since = None  # a fresh start gets a fresh grace
         try:
             await self.supervisor.restart()
         except Exception:  # noqa: BLE001
@@ -267,7 +298,7 @@ def _build() -> Backend:
 async def _tick_loop(backend: Backend) -> None:
     while True:
         try:
-            await backend.supervisor.tick()
+            await backend.tick()
         except Exception:  # noqa: BLE001 - keep supervising
             logging.getLogger("kdeconnect_deck").exception("tick failed")
         await asyncio.sleep(TICK)

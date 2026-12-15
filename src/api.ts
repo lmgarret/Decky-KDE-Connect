@@ -29,7 +29,7 @@ export interface Device {
 }
 
 export interface Snapshot {
-  daemon: "running" | "stopped" | "desktop";
+  daemon: "running" | "starting" | "stopped" | "desktop";
   announcedName: string;
   error: string | null;
   devices: Device[];
