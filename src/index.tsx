@@ -5,6 +5,10 @@ import { KdeConnectIcon } from "./KdeConnectIcon";
 import { Panel } from "./components/Panel";
 import { Icon } from "./icons";
 import { go } from "./nav";
+import { DevicePage } from "./pages/DevicePage";
+import { DevicesPage } from "./pages/DevicesPage";
+import { PluginSettingsPage } from "./pages/PluginSettingsPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { ROUTES } from "./routes";
 import type { IconName } from "./view";
 
@@ -26,18 +30,15 @@ function showToast(t: Toast) {
   });
 }
 
-/** Placeholder until the page exists. */
-const Placeholder = () => <div style={{ marginTop: 40, padding: 16 }}>Coming soon</div>;
-
 export default definePlugin(() => {
   // Registered at plugin level so toasts show while the Quick Access menu is closed.
   addEventListener<[Toast]>(EVENTS.toast, showToast);
 
   const pages: Record<(typeof ROUTES)[keyof typeof ROUTES], ComponentType> = {
-    [ROUTES.device]: Placeholder,
-    [ROUTES.plugins]: Placeholder,
-    [ROUTES.devices]: Placeholder,
-    [ROUTES.settings]: Placeholder,
+    [ROUTES.device]: DevicePage,
+    [ROUTES.plugins]: PluginSettingsPage,
+    [ROUTES.devices]: DevicesPage,
+    [ROUTES.settings]: SettingsPage,
   };
   const routes = Object.keys(pages) as (keyof typeof pages)[];
   for (const path of routes) routerHook.addRoute(path, pages[path], { exact: true });
