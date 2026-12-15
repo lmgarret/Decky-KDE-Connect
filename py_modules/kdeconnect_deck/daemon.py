@@ -275,7 +275,7 @@ class Supervisor:
         await self.tick()
 
     async def tick(self) -> None:
-        """Called every 0.5 s by main: Desktop Mode check, display follow and death check."""
+        """Called every 2 s by main: Desktop Mode check, display follow and death check."""
         async with self._lock:
             if not self._enabled:
                 return

@@ -68,7 +68,7 @@ def test_plugins_limited_to_relevant_and_supported():
     assert d["plugins"] == {"kdeconnect_mousepad": True, "kdeconnect_share": False}
     assert d["supportedPlugins"] == ["kdeconnect_ping", "kdeconnect_mousepad", "kdeconnect_share"]
     assert d["loadedPlugins"] == ["kdeconnect_mousepad"]
-    assert RELEVANT_PLUGINS[0] == "kdeconnect_notifications" and len(RELEVANT_PLUGINS) == 9
+    assert RELEVANT_PLUGINS[0] == "kdeconnect_notifications" and len(RELEVANT_PLUGINS) == 10
 
 
 def test_daemon_stopped_when_name_has_no_owner():

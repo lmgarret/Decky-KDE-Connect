@@ -26,7 +26,7 @@ from kdeconnect_deck.log import setup_logging, tail
 from kdeconnect_deck.settings import DEFAULTS, Settings, read_boot_id
 
 DECK_USER = "deck"
-TICK = 0.5
+TICK = 2.0  # supervisor check (focused display, Desktop Mode): each runs xprop and pgrep
 STARTUP_GRACE = 30.0  # seconds a daemon not (yet) on the bus shows as "starting", not "stopped"
 LOG_LINES_DEFAULT = 200
 LOG_LINES_MAX = 500

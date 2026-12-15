@@ -10,6 +10,7 @@ from .bus import BusError
 RELEVANT_PLUGINS: list[str] = [
     "kdeconnect_notifications",
     "kdeconnect_mousepad",
+    "kdeconnect_clipboard",
     "kdeconnect_systemvolume",
     "kdeconnect_runcommand",
     "kdeconnect_pausemusic",

@@ -7,7 +7,7 @@ A fork of [safijari/Decky-KDE-Connect](https://github.com/safijari/Decky-KDE-Con
 ## Features
 
 - **Quick Access panel:** Enable toggle, connected devices with their type, battery and phone signal, and a warning line for pairing requests or a stopped daemon.
-- **Device page:** battery and signal, the Receive notifications, Virtual input, System volume and Run commands plugins, the device's run commands (add, remove), Plugin Settings and Unpair.
+- **Device page:** battery and signal, the Receive notifications, Virtual input, Clipboard, System volume and Run commands plugins, the device's run commands (add, remove), Plugin Settings and Unpair.
 - **Plugin Settings:** every relevant KDE Connect plugin for the device, and where received files are saved.
 - **Devices page:** Connected, Available and Remembered devices; request, accept or reject pairing; unpair.
 - **Toasts** in Game Mode: phone notifications, incoming calls, received files and pairing requests.

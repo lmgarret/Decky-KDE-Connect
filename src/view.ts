@@ -5,6 +5,7 @@ import type { Device, DeviceStatus, Sim, Snapshot } from "./api";
 export type IconName =
   | "preferences-desktop-notification"
   | "edit-select"
+  | "edit-paste"
   | "audio-volume-high"
   | "system-run"
   | "media-playback-pause"

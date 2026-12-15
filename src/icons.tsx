@@ -47,6 +47,10 @@ const BREEZE: Record<IconName, Glyph> = {
       },
     ],
   },
+  "edit-paste": {
+    viewBox: "0 0 16 16",
+    paths: [{ d: "m6 1v1h-3v13h10v-13h-3v-1zm1 1h2v1h-2zm-3 1h2v1h4v-1h2v11h-8z" }],
+  },
   "edit-select": {
     viewBox: "0 0 16 16",
     paths: [

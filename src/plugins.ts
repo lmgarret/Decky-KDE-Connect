@@ -5,6 +5,7 @@ import type { IconName } from "./view";
 export type PluginId =
   | "kdeconnect_notifications"
   | "kdeconnect_mousepad"
+  | "kdeconnect_clipboard"
   | "kdeconnect_systemvolume"
   | "kdeconnect_runcommand"
   | "kdeconnect_pausemusic"
@@ -23,6 +24,7 @@ export interface PluginInfo {
 export const RELEVANT_PLUGINS: PluginId[] = [
   "kdeconnect_notifications",
   "kdeconnect_mousepad",
+  "kdeconnect_clipboard",
   "kdeconnect_systemvolume",
   "kdeconnect_runcommand",
   "kdeconnect_pausemusic",
@@ -42,6 +44,11 @@ export const PLUGIN_INFO: Record<PluginId, PluginInfo> = {
     name: "Virtual input",
     description: "Use your phone as a touchpad and keyboard",
     icon: "edit-select",
+  },
+  kdeconnect_clipboard: {
+    name: "Clipboard",
+    description: "Share the clipboard between devices",
+    icon: "edit-paste",
   },
   kdeconnect_systemvolume: {
     name: "System volume",
@@ -84,6 +91,7 @@ export const PLUGIN_INFO: Record<PluginId, PluginInfo> = {
 export const CONTROLS: PluginId[] = [
   "kdeconnect_notifications",
   "kdeconnect_mousepad",
+  "kdeconnect_clipboard",
   "kdeconnect_systemvolume",
   "kdeconnect_runcommand",
 ];
