@@ -104,3 +104,17 @@ docker-build: ## Build project inside docker container
 	@$(MAKE) build-back
 	@echo "+ $@"
 	@docker run --rm -i -v $(PWD):/plugin -v $(PWD)/tmp/out:/out ghcr.io/steamdeckhomebrew/builder:latest
+
+zip: ## Build and package the plugin as kde-connect.zip (for Decky's "Install from ZIP")
+	@echo "+ $@"
+	@pnpm i --frozen-lockfile
+	@pnpm run build
+	@rm -rf tmp/zip kde-connect.zip
+	@mkdir -p tmp/zip/kde-connect/dist
+	@cp dist/index.js tmp/zip/kde-connect/dist/
+	@cp main.py plugin.json package.json LICENSE README.md tmp/zip/kde-connect/
+	@cp defaults/run_kde_connect.sh tmp/zip/kde-connect/
+	@chmod +x tmp/zip/kde-connect/run_kde_connect.sh
+	@cd tmp/zip && zip -qr ../../kde-connect.zip kde-connect
+	@rm -rf tmp/zip
+	@echo -e '\033[0;32m+ kde-connect.zip created\033[0m'
