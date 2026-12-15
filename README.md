@@ -69,4 +69,5 @@ Open upstream and not fixed here:
 
 - The plugin: BSD-3-Clause (`LICENSE`).
 - [jeepney](https://gitlab.com/takluyver/jeepney), vendored in `py_modules/vendor/jeepney`: MIT.
-- KDE's Breeze icons in `src/icons.tsx` and the KDE Connect logo: LGPL-3.0, from KDE.
+- KDE's Breeze icons in `src/icons.tsx`: LGPL-3.0, from KDE's breeze-icons.
+- The KDE Connect logo in `src/KdeConnectIcon.tsx`: from KDE's kdeconnect-kde repository, under its licence.
