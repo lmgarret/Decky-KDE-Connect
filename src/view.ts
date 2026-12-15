@@ -99,3 +99,10 @@ export function sidebarDevices(
   }
   return out;
 }
+
+/** Sidebar pages: the non-empty groups in order, one "separator" between each (MoonDeck's layout). */
+export function withSeparators<T>(groups: T[][]): (T | "separator")[] {
+  return groups
+    .filter((g) => g.length > 0)
+    .flatMap((g, i) => (i === 0 ? g : ["separator" as const, ...g]));
+}

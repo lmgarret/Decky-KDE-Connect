@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Device, Snapshot } from "./api";
 import {
+  withSeparators,
   batteryLabel,
   byStatus,
   connectedDevice,
@@ -130,5 +131,13 @@ describe("view", () => {
     const gone = dev({ id: "g", name: "Gone" });
     const seen = new Map([["g", gone]]);
     expect(sidebarDevices(snap({ devices: [a, r] }), ["a", "r", "g", "x"], seen)).toEqual([a, r, gone]);
+  });
+});
+
+describe("withSeparators", () => {
+  it("separates non-empty groups only", () => {
+    expect(withSeparators([[], ["a"], ["b", "c"]])).toEqual(["a", "separator", "b", "c"]);
+    expect(withSeparators([["d"], ["a"], ["b"]])).toEqual(["d", "separator", "a", "separator", "b"]);
+    expect(withSeparators([[], []])).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { reopenPanel } from "../components/reopenPanel";
 import { DeviceIcon } from "../icons";
 import { ROUTES, devicePath } from "../routes";
 import { useSnapshot } from "../useSnapshot";
-import { byStatus, sidebarDevices } from "../view";
+import { byStatus, sidebarDevices, withSeparators } from "../view";
 import { DeviceSection } from "./DeviceSection";
 import { DevicesSection } from "./DevicesSection";
 import { SettingsSection } from "./SettingsSection";
@@ -43,34 +43,41 @@ export function KdeConnectPage() {
     icon: <DeviceIcon type={d.type} />,
     route: devicePath(d.id),
     content: <DeviceSection id={d.id} snapshot={snapshot} refresh={refresh} onOpen={onOpen} />,
+    visible: true,
   }));
 
   return (
     <SidebarNavigation
       title="KDE Connect"
       showTitle
-      pages={[
-        ...devices,
-        ...(devices.length > 0 ? ["separator" as const] : []),
-        {
-          title: "Devices",
-          icon: <FaLink />,
-          route: ROUTES.devices,
-          content: <DevicesSection snapshot={snapshot} refresh={refresh} />,
-        },
-        {
-          title: "Settings",
-          icon: <FaCog />,
-          route: ROUTES.settings,
-          content: <SettingsSection snapshot={snapshot} refresh={refresh} />,
-        },
-        {
-          title: "Troubleshooting",
-          icon: <FaStethoscope />,
-          route: ROUTES.troubleshooting,
-          content: <TroubleshootingSection snapshot={snapshot} refresh={refresh} />,
-        },
-      ]}
+      pages={withSeparators<SidebarNavigationPage>([
+        devices,
+        [
+          {
+            title: "Devices",
+            icon: <FaLink />,
+            route: ROUTES.devices,
+            content: <DevicesSection snapshot={snapshot} refresh={refresh} />,
+            visible: true,
+          },
+        ],
+        [
+          {
+            title: "Settings",
+            icon: <FaCog />,
+            route: ROUTES.settings,
+            content: <SettingsSection snapshot={snapshot} refresh={refresh} />,
+            visible: true,
+          },
+          {
+            title: "Troubleshooting",
+            icon: <FaStethoscope />,
+            route: ROUTES.troubleshooting,
+            content: <TroubleshootingSection snapshot={snapshot} refresh={refresh} />,
+            visible: true,
+          },
+        ],
+      ])}
     />
   );
 }
