@@ -183,7 +183,7 @@ class Helper:
     def _watch_loop(self, stopping: threading.Event) -> None:
         while not stopping.is_set():
             try:
-                self.bus.watch(self.on_signal)
+                self.bus.watch(self.on_signal, on_subscribed=self.schedule)
             except BusError as e:
                 print(f"watch failed: {e}", file=sys.stderr)
             if not stopping.wait(1.0):

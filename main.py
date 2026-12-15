@@ -22,7 +22,7 @@ import decky  # type: ignore[import-not-found]
 from kdeconnect_deck.daemon import ScriptProcess, Supervisor
 from kdeconnect_deck.helper_client import HelperClient, build_helper_argv
 from kdeconnect_deck.log import setup_logging, tail
-from kdeconnect_deck.settings import Settings, read_boot_id
+from kdeconnect_deck.settings import DEFAULTS, Settings, read_boot_id
 
 DECK_USER = "deck"
 TICK = 0.5
@@ -39,11 +39,16 @@ OK = {"ok": True, "error": None}
 NOT_RUNNING = {"ok": False, "error": "KDE Connect is not running"}
 
 Emit = Callable[[str, Any], Awaitable[None]]
-HelperFactory = Callable[[str, Emit], Any]
+HelperFactory = Callable[[str, Emit, Callable[[str], Awaitable[None]]], Any]
 
 
 def _fail(error: str) -> dict:
     return {"ok": False, "error": error}
+
+
+def empty_snapshot(state: str = "stopped", error: str | None = None, restarts: int = 0) -> dict:
+    return {"daemon": "desktop" if state == "desktop" else "stopped", "announcedName": "", "error": error,
+            "devices": [], "restarts": restarts}
 
 
 class Backend:
@@ -56,6 +61,7 @@ class Backend:
         self._log = log
         self._log_dir = Path(log_dir)
         self._helper: Any = None
+        self._helper_error: str | None = None
         self._helper_lock = asyncio.Lock()
 
     # Helper lifecycle
@@ -68,9 +74,16 @@ class Backend:
                 await self._helper.stop()
                 self._helper = None
             if bus and self._helper is None:
-                self._helper = self._helper_factory(bus, self._on_helper_event)
+                self._helper_error = None
+                self._helper = self._helper_factory(bus, self._on_helper_event, self._on_helper_exit)
                 await self._helper.start()
-        await self._emit("snapshot", self._empty_snapshot())
+        if state != "running":  # when running, the helper's first snapshot follows shortly
+            await self._emit("snapshot", self._empty_snapshot())
+
+    async def _on_helper_exit(self, reason: str) -> None:
+        self._helper_error = reason
+        if self.supervisor.state == "running":
+            await self._emit("snapshot", self._empty_snapshot())
 
     async def stop(self) -> None:
         await self.supervisor.set_enabled(False)
@@ -81,6 +94,7 @@ class Backend:
 
     async def _on_helper_event(self, name: str, data: Any) -> None:
         if name == "snapshot" and isinstance(data, dict):
+            self._helper_error = None
             await self._emit("snapshot", self._decorate(data))
         elif name == "toast" and isinstance(data, dict):
             key = TOAST_SETTING.get(data.get("kind", ""))
@@ -109,8 +123,8 @@ class Backend:
 
     def _empty_snapshot(self) -> dict:
         state = self.supervisor.state
-        return {"daemon": "desktop" if state == "desktop" else "stopped", "announcedName": "", "error": None,
-                "devices": [], "restarts": self.supervisor.restarts}
+        error = self._helper_error if state == "running" else None
+        return empty_snapshot(state, error, self.supervisor.restarts)
 
     def _decorate(self, snap: dict) -> dict:
         if self.supervisor.state != "running":
@@ -207,9 +221,15 @@ def _rotate(path: Path, max_bytes: int) -> None:
 class _BusHelper(HelperClient):
     """A helper client that remembers which bus it serves."""
 
-    def __init__(self, bus: str, *args: Any) -> None:
-        super().__init__(*args)
+    def __init__(self, bus: str, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
         self.bus = bus
+
+
+def launch_script(plugin_dir: Path) -> Path:
+    """Decky's packaging copies `defaults/` into the plugin root; `make zip` keeps the folder."""
+    root = plugin_dir / "run_kde_connect.sh"
+    return root if root.exists() else plugin_dir / "defaults" / "run_kde_connect.sh"
 
 
 _backend: Backend | None = None
@@ -223,9 +243,9 @@ def _build() -> Backend:
     _rotate(log_dir / DAEMON_LOG, DAEMON_LOG_MAX)
     deck = pwd.getpwnam(DECK_USER)
 
-    def helper_factory(bus: str, on_event: Emit) -> HelperClient:
+    def helper_factory(bus: str, on_event: Emit, on_exit: Callable[[str], Awaitable[None]]) -> HelperClient:
         argv, env = build_helper_argv(plugin_dir, deck.pw_uid, DECK_USER, deck.pw_dir, bus)
-        return _BusHelper(bus, argv, env, on_event, log)
+        return _BusHelper(bus, argv, env, on_event, log, on_exit=on_exit)
 
     backend: Backend | None = None
 
@@ -233,7 +253,7 @@ def _build() -> Backend:
         if backend is not None:
             await backend.on_state(state)
 
-    supervisor = Supervisor(plugin_dir / "defaults" / "run_kde_connect.sh",
+    supervisor = Supervisor(launch_script(plugin_dir),
                             spawn=functools.partial(ScriptProcess.spawn, output=log_dir / DAEMON_LOG),
                             log=log, uid=deck.pw_uid, on_state=on_state)
     backend = Backend(Settings(Path(decky.DECKY_PLUGIN_SETTINGS_DIR) / "settings.json"), supervisor,
@@ -250,10 +270,12 @@ async def _tick_loop(backend: Backend) -> None:
         await asyncio.sleep(TICK)
 
 
-def _delegate(name: str) -> Callable[..., Awaitable[Any]]:
+def _delegate(name: str, unloaded: Callable[[], Any] = lambda: dict(NOT_RUNNING)) -> Callable[..., Awaitable[Any]]:
+    """A callable for Decky; `unloaded()` is its answer when the backend failed to load."""
+
     async def call(self: Any, *args: Any) -> Any:
         if _backend is None:
-            return NOT_RUNNING
+            return unloaded()
         return await getattr(_backend, name)(*args)
 
     call.__name__ = name
@@ -261,21 +283,21 @@ def _delegate(name: str) -> Callable[..., Awaitable[Any]]:
 
 
 class Plugin:
-    get_snapshot = _delegate("get_snapshot")
-    is_enabled = _delegate("is_enabled")
+    get_snapshot = _delegate("get_snapshot", lambda: empty_snapshot(error="KDE Connect plugin failed to load"))
+    is_enabled = _delegate("is_enabled", lambda: False)
     set_enabled = _delegate("set_enabled")
     set_plugin_enabled = _delegate("set_plugin_enabled")
     pair = _delegate("pair")
-    get_commands = _delegate("get_commands")
+    get_commands = _delegate("get_commands", list)
     add_command = _delegate("add_command")
     remove_command = _delegate("remove_command")
-    get_incoming_path = _delegate("get_incoming_path")
+    get_incoming_path = _delegate("get_incoming_path", lambda: None)
     set_incoming_path = _delegate("set_incoming_path")
     set_device_name = _delegate("set_device_name")
-    get_settings = _delegate("get_settings")
+    get_settings = _delegate("get_settings", lambda: {k: v for k, v in DEFAULTS.items() if k != "bootId"})
     set_setting = _delegate("set_setting")
     restart_daemon = _delegate("restart_daemon")
-    get_logs = _delegate("get_logs")
+    get_logs = _delegate("get_logs", lambda: tail(Path(decky.DECKY_PLUGIN_LOG_DIR) / "plugin.log", LOG_LINES_DEFAULT))
 
     async def _main(self) -> None:
         global _backend, _tick_task

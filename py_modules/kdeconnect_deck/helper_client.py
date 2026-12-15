@@ -41,8 +41,12 @@ def build_helper_argv(plugin_dir: Path, uid: int, user: str, home: str,
 class HelperClient:
     def __init__(self, argv: list[str], env: dict[str, str],
                  on_event: Callable[[str, Any], Awaitable[None]], log: Logger,
-                 timeout: float = 5.0, backoff: tuple[float, ...] = (1, 2, 5, 10, 30)):
+                 timeout: float = 5.0, backoff: tuple[float, ...] = (1, 2, 5, 10, 30),
+                 on_exit: Callable[[str], Awaitable[None]] | None = None):
+        """`on_exit(reason)` runs whenever the helper dies or fails to start while it should run."""
         self._argv = list(argv)
+        self._on_exit = on_exit
+        self.last_error: str | None = None
         self._env = dict(env)
         self._on_event = on_event
         self._log = log
@@ -126,6 +130,7 @@ class HelperClient:
         except Exception as e:
             self._proc = None
             self._log.error("helper failed to start: %s", e)
+            await self._exited(f"helper failed to start: {e}")
             return False
         self._log.info("helper started (pid %s)", self._proc.pid)
         return True
@@ -148,6 +153,7 @@ class HelperClient:
                 if not self._want:
                     return
                 self._log.error("helper exited with status %s", proc.returncode)
+                await self._exited(f"helper exited (status {proc.returncode})")
                 if time.monotonic() - started >= UPTIME_RESET:
                     attempt = 0
             delay = self._backoff[min(attempt, len(self._backoff) - 1)]
@@ -157,6 +163,14 @@ class HelperClient:
             if not self._want:
                 return
             await self._spawn()
+
+    async def _exited(self, reason: str) -> None:
+        self.last_error = reason
+        if self._on_exit is not None:
+            try:
+                await self._on_exit(reason)
+            except Exception:  # noqa: BLE001 - a callback must not stop supervision
+                self._log.exception("helper on_exit callback failed")
 
     async def _read_stdout(self, proc: asyncio.subprocess.Process) -> None:
         assert proc.stdout is not None

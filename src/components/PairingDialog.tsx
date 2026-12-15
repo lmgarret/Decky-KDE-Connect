@@ -11,15 +11,17 @@ async function act(dev: Device, action: "accept" | "reject") {
   }
 }
 
-/** KDE Connect's pairing prompt: the device and its verification key, Accept or Reject. */
+/** KDE Connect's pairing prompt: the device and its verification key, Accept or Reject; B only closes it. */
 export function showPairingDialog(dev: Device): void {
   showModal(
     <ConfirmModal
       strTitle="Pairing request"
       strOKButtonText="Accept"
-      strCancelButtonText="Reject"
+      strMiddleButtonText="Reject"
+      strCancelButtonText="Not now"
+      bDisableBackgroundDismiss
       onOK={() => void act(dev, "accept")}
-      onCancel={() => void act(dev, "reject")}
+      onMiddleButton={() => void act(dev, "reject")}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
         <DeviceIcon type={dev.type} size={20} />

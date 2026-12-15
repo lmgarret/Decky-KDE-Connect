@@ -175,3 +175,31 @@ def test_build_helper_argv():
     ]
     assert env["LD_LIBRARY_PATH"] == "/usr/lib:/usr/lib64"
     assert "LD_PRELOAD" not in env
+
+
+async def test_on_exit_reports_crash_and_spawn_failure():
+    log, _ = make_logger()
+    reasons = []
+
+    async def on_event(name, data):
+        pass
+
+    async def on_exit(reason):
+        reasons.append(reason)
+
+    client = HelperClient(["/nonexistent/helper-binary"], dict(os.environ), on_event, log, backoff=(0.05,),
+                          on_exit=on_exit)
+    await client.start()
+    await client.stop()
+    assert reasons and reasons[0].startswith("helper failed to start")
+    assert client.last_error == reasons[-1]
+
+    reasons.clear()
+    client, _ = make_client("crash", backoff=(0.05,))
+    client._on_exit = on_exit
+    await client.start()
+    try:
+        assert await wait_for(lambda: bool(reasons), timeout=1.0)
+        assert reasons[0].startswith("helper exited (status")
+    finally:
+        await client.stop()

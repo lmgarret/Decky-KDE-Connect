@@ -132,3 +132,41 @@ def test_snapshot_over_dbus(fake, bus):
     assert (pixel["status"], pixel["battery"], pixel["charging"]) == ("connected", 80, True)
     assert pixel["sims"] == [{"name": "SIM 1", "networkType": "5G", "strength": 3}]
     assert (tab["status"], tab["pairRequestedByPeer"]) == ("available", True)
+
+
+def test_calls_do_not_auto_start_kdeconnect(address):
+    """With no kdeconnectd on the bus, a call fails instead of activating one."""
+    b = KdeConnectBus(address)
+    try:
+        with pytest.raises(BusError) as e:
+            b.devices()
+        assert e.value.name == "org.freedesktop.DBus.Error.NameHasNoOwner"  # ServiceUnknown if activation were tried
+    finally:
+        b.close()
+
+
+def test_reconnects_after_bus_restart(tmp_path):
+    """A cached connection to a bus that went away is replaced transparently."""
+    (tmp_path / "a").mkdir()
+    with private_bus(tmp_path / "a") as addr:
+        fake = FakeKdeConnect(addr)
+        b = KdeConnectBus(addr)
+        assert b.devices() == ["pixel", "tab"]
+        fake.close()
+    with private_bus(tmp_path / "a") as addr2:
+        assert addr2 == addr
+        fake = FakeKdeConnect(addr)
+        try:
+            assert b.devices() == ["pixel", "tab"]
+        finally:
+            b.close()
+            fake.close()
+
+
+def test_watch_calls_on_subscribed(fake, bus):
+    subscribed = threading.Event()
+    t = threading.Thread(target=bus.watch, args=(lambda *a: None, subscribed.set), daemon=True)
+    t.start()
+    assert subscribed.wait(3)
+    bus.stop()
+    t.join(3)

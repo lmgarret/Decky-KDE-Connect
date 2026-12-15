@@ -16,6 +16,7 @@ except ImportError:  # the helper may run without py_modules/vendor on PYTHONPAT
 
 from jeepney import DBusAddress, HeaderFields, MatchRule, MessageType, message_bus, new_method_call, new_signal
 from jeepney.io.blocking import DBusConnection, open_dbus_connection
+from jeepney.low_level import MessageFlag
 from jeepney.wrappers import DBusErrorResponse, unwrap_msg
 
 SERVICE = "org.kde.kdeconnect"
@@ -73,20 +74,28 @@ class KdeConnectBus:
 
     def _use(self, label: str, fn: Callable[[DBusConnection], Any]) -> Any:
         with self._lock:
-            if self._conn is None:
-                self._conn = self._open()
-            try:
-                return fn(self._conn)
-            except DBusErrorResponse as e:
-                raise BusError(f"{label}: {e.name}: {' '.join(map(str, e.data))}".strip(), e.name) from e
-            except (OSError, TimeoutError) as e:  # broken or stuck connection: reopen on next use
-                self._conn.close()
-                self._conn = None
-                raise BusError(f"{label}: {e!r}") from e
+            for attempt in (1, 2):
+                fresh = self._conn is None
+                if fresh:
+                    self._conn = self._open()
+                try:
+                    return fn(self._conn)
+                except DBusErrorResponse as e:
+                    raise BusError(f"{label}: {e.name}: {' '.join(map(str, e.data))}".strip(), e.name) from e
+                except (OSError, TimeoutError) as e:  # broken or stuck connection: reopen
+                    self._conn.close()
+                    self._conn = None
+                    # A cached connection may have died with a restarted bus: retry once on a new one.
+                    if fresh or attempt == 2 or isinstance(e, TimeoutError):
+                        raise BusError(f"{label}: {e!r}") from e
+        raise AssertionError("unreachable")
 
     def _call(self, path: str, iface: str, member: str, signature: str | None = None, body: tuple = (),
               dest: str = SERVICE) -> tuple:
         msg = new_method_call(DBusAddress(path, dest, iface), member, signature, body)
+        if dest == SERVICE:
+            # Never let a call DBus-activate an unsupervised kdeconnectd while ours is down.
+            msg.header.flags |= MessageFlag.no_auto_start
         return self._use(member, lambda conn: unwrap_msg(conn.send_and_get_reply(msg, timeout=CALL_TIMEOUT)))
 
     def _get_all(self, path: str, iface: str) -> dict[str, Any]:
@@ -154,7 +163,7 @@ class KdeConnectBus:
 
     # Signals
 
-    def watch(self, on_signal: SignalCallback) -> None:
+    def watch(self, on_signal: SignalCallback, on_subscribed: Callable[[], None] | None = None) -> None:
         """Block, calling `on_signal(path, interface, member, args)` for every signal from
         org.kde.kdeconnect and for NameOwnerChanged of org.kde.kdeconnect. Returns after `stop()`;
         raises BusError if the connection fails."""
@@ -166,6 +175,8 @@ class KdeConnectBus:
         try:
             for rule in (MatchRule(type="signal", sender=SERVICE), owner_rule):
                 unwrap_msg(conn.send_and_get_reply(message_bus.AddMatch(rule), timeout=CALL_TIMEOUT))
+            if on_subscribed is not None:
+                on_subscribed()  # changes before this point produced no signal we could see
             while True:
                 msg = conn.receive()
                 if msg.header.message_type != MessageType.signal:

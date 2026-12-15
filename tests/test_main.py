@@ -30,9 +30,10 @@ class FakeSupervisor:
 
 
 class FakeHelper:
-    def __init__(self, bus, on_event):
+    def __init__(self, bus, on_event, on_exit):
         self.bus = bus
         self.on_event = on_event
+        self.on_exit = on_exit
         self.running = False
         self.requests = []
         self.replies = {}
@@ -55,8 +56,8 @@ class FakeHelper:
 def backend(tmp_path):
     helpers = []
 
-    def factory(bus, on_event):
-        h = FakeHelper(bus, on_event)
+    def factory(bus, on_event, on_exit):
+        h = FakeHelper(bus, on_event, on_exit)
         helpers.append(h)
         return h
 
@@ -193,3 +194,38 @@ async def test_get_logs(backend, tmp_path):
     (tmp_path / "kdeconnectd.log").write_text("d1\nd2\n")
     assert await backend.get_logs(2) == ["b", "c", "--- kdeconnectd ---", "d1", "d2"]
     assert await backend.get_logs("x") == ["a", "b", "c", "--- kdeconnectd ---", "d1", "d2"]
+
+
+async def test_running_emits_no_empty_snapshot(backend):
+    await backend.set_enabled(True)
+    assert not [d for e, d in backend.emitted if e == "snapshot"]
+    await backend.set_enabled(False)
+    assert backend.emitted[-1][1]["daemon"] == "stopped"
+
+
+async def test_helper_exit_is_reported_until_next_snapshot(backend):
+    await backend.set_enabled(True)
+    h = backend.helpers[-1]
+    await h.on_exit("helper exited (status 1)")
+    assert backend.emitted[-1] == ("snapshot", main.empty_snapshot("running", "helper exited (status 1)"))
+    h.raise_on = {"snapshot"}
+    assert (await backend.get_snapshot())["error"] == "helper exited (status 1)"
+    await h.on_event("snapshot", snap())
+    assert (await backend.get_snapshot())["error"] is None
+
+
+def test_launch_script_prefers_root(tmp_path):
+    assert main.launch_script(tmp_path) == tmp_path / "defaults" / "run_kde_connect.sh"
+    (tmp_path / "run_kde_connect.sh").write_text("")
+    assert main.launch_script(tmp_path) == tmp_path / "run_kde_connect.sh"
+
+
+async def test_unloaded_callables_have_safe_defaults(monkeypatch):
+    monkeypatch.setattr(main, "_backend", None)
+    p = main.Plugin()
+    assert (await p.get_snapshot())["devices"] == []
+    assert await p.is_enabled() is False
+    assert await p.get_commands("x") == []
+    assert await p.get_incoming_path("x") is None
+    assert "bootId" not in await p.get_settings()
+    assert (await p.pair("x", "accept"))["ok"] is False
