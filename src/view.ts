@@ -69,3 +69,8 @@ export function panelWarnings(s: Snapshot, enabled: boolean): Warning[] {
   for (const dev of s.devices) if (dev.pairRequestedByPeer) out.push({ kind: "pairing", dev });
   return out;
 }
+
+/** The snapshot's device with this id, or undefined (no snapshot yet, or the device is gone). */
+export function deviceById(s: Snapshot | null, id: string): Device | undefined {
+  return s?.devices.find((d) => d.id === id);
+}

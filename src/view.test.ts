@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Device, Snapshot } from "./api";
-import { batteryLabel, byStatus, deviceIcon, panelWarnings, simLabel } from "./view";
+import { batteryLabel, byStatus, deviceById, deviceIcon, panelWarnings, simLabel } from "./view";
 
 function dev(over: Partial<Device> = {}): Device {
   return {
@@ -88,5 +88,12 @@ describe("view", () => {
       { kind: "pairing", dev: a },
       { kind: "pairing", dev: c },
     ]);
+  });
+
+  it("deviceById returns undefined for missing", () => {
+    const a = dev({ id: "a" });
+    expect(deviceById(snap({ devices: [a] }), "a")).toBe(a);
+    expect(deviceById(snap({ devices: [a] }), "b")).toBeUndefined();
+    expect(deviceById(null, "a")).toBeUndefined();
   });
 });
