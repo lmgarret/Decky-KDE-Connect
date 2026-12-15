@@ -73,7 +73,7 @@ Which bus `kdeconnectd` runs on:
 
 - **Picked:** the `deck` user's session bus at `/run/user/<uid>/bus` when it exists, which is the normal case on SteamOS with a systemd user session. Otherwise, start a private `dbus-daemon` at a fixed socket path the backend knows. This replaces the anonymous `dbus-run-session` added in the SteamOS fix.
 - **Risk:** this changes the launch path fixed for SteamOS 3.7.8+. Keep the private-bus fallback, and verify on a Deck before release.
-- The backend connects as root to the user's bus socket. If the bus policy refuses root, run the DBus client part as `deck`: a helper subprocess started with `sudo -u deck`, talking to the backend over stdio JSON lines. The plan must include an early on-device check of this.
+- Builder's call: the DBus client always runs as `deck`, in a helper process (system `/usr/bin/python3`, vendored jeepney on `PYTHONPATH`) started with `sudo -u deck` and a clean environment. It talks to the root backend over stdin/stdout JSON lines. Root never connects to the user's bus, and plugin config files are written as their owner.
 
 Frontend:
 
