@@ -214,10 +214,12 @@ async def test_helper_exit_is_reported_until_next_snapshot(backend):
     assert (await backend.get_snapshot())["error"] is None
 
 
-def test_launch_script_prefers_root(tmp_path):
-    assert main.launch_script(tmp_path) == tmp_path / "defaults" / "run_kde_connect.sh"
-    (tmp_path / "run_kde_connect.sh").write_text("")
+def test_launch_script_prefers_defaults(tmp_path):
     assert main.launch_script(tmp_path) == tmp_path / "run_kde_connect.sh"
+    (tmp_path / "defaults").mkdir()
+    (tmp_path / "defaults" / "run_kde_connect.sh").write_text("")
+    (tmp_path / "run_kde_connect.sh").write_text("")  # left over by an older version
+    assert main.launch_script(tmp_path) == tmp_path / "defaults" / "run_kde_connect.sh"
 
 
 async def test_unloaded_callables_have_safe_defaults(monkeypatch):

@@ -103,8 +103,41 @@ def run_command(argv: list[str], env: dict[str, str] | None = None) -> str:
     return (res.stdout + res.stderr).decode("utf-8", errors="replace")
 
 
-def xauthority(uid: int, runtime_root: str = "/run/user") -> str | None:
-    """Gamescope's X cookie for the deck user (newest /run/user/<uid>/xauth_*), if any."""
+X_SESSION_APPS = ("steam", "gamescope", "gamescope-session", "Xwayland", "steamwebhelper")
+
+
+def xauthority(uid: int, runtime_root: str = "/run/user", proc_root: str = "/proc") -> str | None:
+    """The X cookie of the deck user's game session.
+
+    Taken from the XAUTHORITY of a Steam/gamescope process of that user, which is
+    where gamescope-session puts it; else the newest /run/user/<uid>/xauth_*.
+    """
+    found: dict[str, str] = {}
+    try:
+        entries = list(Path(proc_root).iterdir())
+    except OSError:
+        entries = []
+    for d in entries:
+        if not d.name.isdigit():
+            continue
+        try:
+            if d.stat().st_uid != uid:
+                continue
+            comm = (d / "comm").read_text().strip()
+            if comm not in X_SESSION_APPS or comm in found:
+                continue
+            env = (d / "environ").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        for var in env:
+            if var.startswith(b"XAUTHORITY="):
+                path = var[len(b"XAUTHORITY="):].decode(errors="replace")
+                if path and Path(path).exists():
+                    found[comm] = path
+                break
+    for comm in X_SESSION_APPS:
+        if comm in found:
+            return found[comm]
     try:
         d = Path(runtime_root) / str(uid)
         cookies = sorted(d.glob("xauth_*"), key=lambda p: p.stat().st_mtime, reverse=True)

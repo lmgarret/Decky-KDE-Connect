@@ -33,6 +33,10 @@ const LOG_STYLE = {
   // Inset like a Field (16px): a plain element in a PanelSectionRow gets none.
   margin: "0 16px",
   padding: "6px",
+  // Without these the box takes the row's full width plus its margin and widens the page.
+  boxSizing: "border-box",
+  width: "calc(100% - 32px)",
+  minWidth: 0,
   background: "rgba(0, 0, 0, 0.3)",
 } as const;
 

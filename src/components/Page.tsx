@@ -7,6 +7,7 @@ const PAGE_STYLE = {
   marginTop: "40px",
   height: "calc(100vh - 40px)",
   overflowY: "auto",
+  overflowX: "hidden",
   paddingBottom: "80px",
   scrollPaddingBottom: "80px",
   boxSizing: "border-box",

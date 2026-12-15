@@ -227,9 +227,12 @@ class _BusHelper(HelperClient):
 
 
 def launch_script(plugin_dir: Path) -> Path:
-    """Decky's packaging copies `defaults/` into the plugin root; `make zip` keeps the folder."""
-    root = plugin_dir / "run_kde_connect.sh"
-    return root if root.exists() else plugin_dir / "defaults" / "run_kde_connect.sh"
+    """`make zip` keeps `defaults/`; Decky's store packaging copies its files into the plugin root.
+
+    defaults/ wins: installing over an older version can leave its root script behind.
+    """
+    bundled = plugin_dir / "defaults" / "run_kde_connect.sh"
+    return bundled if bundled.exists() else plugin_dir / "run_kde_connect.sh"
 
 
 _backend: Backend | None = None

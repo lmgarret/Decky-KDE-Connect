@@ -437,13 +437,27 @@ async def test_unknown_focus_falls_back_to_display_0(caplog):
 def test_xauthority_picks_newest_cookie(tmp_path):
     d = tmp_path / "1000"
     d.mkdir()
-    assert daemon.xauthority(1000, str(tmp_path)) is None
+    assert daemon.xauthority(1000, str(tmp_path), str(tmp_path / "noproc")) is None
     old, new = d / "xauth_old", d / "xauth_new"
     old.write_text("")
     new.write_text("")
     os.utime(old, (1, 1))
-    assert daemon.xauthority(1000, str(tmp_path)) == str(new)
-    assert daemon.xauthority(1001, str(tmp_path)) is None
+    assert daemon.xauthority(1000, str(tmp_path), str(tmp_path / "noproc")) == str(new)
+    assert daemon.xauthority(1001, str(tmp_path), str(tmp_path / "noproc")) is None
+
+
+def test_xauthority_from_session_process(tmp_path):
+    uid = os.getuid()
+    cookie = tmp_path / "gamescope.xauth"
+    cookie.write_text("")
+    proc = tmp_path / "proc"
+    for pid, comm, env in [("10", "bash", b"XAUTHORITY=/nope\0"), ("11", "steam", b"A=1\0XAUTHORITY=" + str(cookie).encode() + b"\0"),
+                           ("self", "steam", b"")]:
+        (proc / pid).mkdir(parents=True)
+        (proc / pid / "comm").write_text(comm + "\n")
+        (proc / pid / "environ").write_bytes(env)
+    assert daemon.xauthority(uid, str(tmp_path / "run"), str(proc)) == str(cookie)
+    assert daemon.xauthority(uid + 1, str(tmp_path / "run"), str(proc)) is None
 
 
 def test_run_command_reports_errors():
