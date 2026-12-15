@@ -1,5 +1,6 @@
 import logging
 import os
+import shutil
 import signal
 import subprocess
 import time
@@ -47,6 +48,11 @@ class World:
         self.procs: list[FakeProc] = []
         self.user_bus = True
         self.states = []
+        self.sweeps = 0
+
+    def kill_strays(self):
+        self.sweeps += 1
+        return 0
 
     def spawn(self, argv):
         p = FakeProc(argv)
@@ -72,6 +78,7 @@ class World:
             exists=self.exists,
             clock=lambda: self.now,
             on_state=self.on_state,
+            kill_strays=kw.pop("kill_strays", self.kill_strays),
             **kw,
         )
 
@@ -363,3 +370,48 @@ def test_script_process_output_file(tmp_path):
 def test_launch_script_syntax():
     script = Path(__file__).resolve().parent.parent / "defaults" / "run_kde_connect.sh"
     assert subprocess.run(["bash", "-n", str(script)]).returncode == 0
+
+
+async def test_strays_are_stopped_before_each_start():
+    w = World()
+    sup = w.supervisor()
+    await sup.set_enabled(True)
+    assert w.sweeps == 1 and len(w.live) == 1
+    await sup.restart()
+    assert w.sweeps == 2 and len(w.live) == 1
+
+
+async def test_stray_sweep_failure_does_not_block_start():
+    w = World()
+
+    def boom():
+        raise OSError("no pkill")
+
+    sup = w.supervisor(kill_strays=boom)
+    await sup.set_enabled(True)
+    assert len(w.live) == 1
+
+
+async def test_no_sweep_in_desktop_mode():
+    w = World()
+    w.desktop = True
+    sup = w.supervisor()
+    await sup.set_enabled(True)
+    assert w.sweeps == 0 and w.live == []
+
+
+def test_kill_stray_daemons_real_process(tmp_path, monkeypatch):
+    # A process named exactly "kdeconnectd" owned by the current user stands in for a stray.
+    import pwd as _pwd
+    monkeypatch.setattr(daemon, "DECK_USER", _pwd.getpwuid(os.getuid()).pw_name)
+    fake = tmp_path / "kdeconnectd"
+    shutil.copy("/bin/sleep", fake)
+    proc = subprocess.Popen([str(fake), "30"])
+    try:
+        time.sleep(0.2)
+        assert daemon.kill_stray_daemons(wait=2) >= 1
+        assert proc.wait(timeout=3) is not None
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    assert daemon.kill_stray_daemons() == 0

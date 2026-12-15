@@ -55,6 +55,39 @@ def _pgrep(name: str) -> bool:
     return res.returncode == 0
 
 
+def kill_stray_daemons(wait: float = 3.0) -> int:
+    """Stop every kdeconnectd of the deck user; returns how many there were.
+
+    Only called in Game Mode right before our own start: any kdeconnectd left is
+    a stray (from an older plugin version, a crashed run or one that escaped our
+    process group) and would keep port 1716 and the pairing state to itself, since
+    `--replace` only reaches a daemon on the same bus.
+    """
+    def pids() -> list[str]:
+        try:
+            res = subprocess.run(["pgrep", "-x", "-u", DECK_USER, "kdeconnectd"], capture_output=True,
+                                 env=system_env(), timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return res.stdout.decode().split()
+
+    found = pids()
+    if not found:
+        return 0
+    for sig in ("TERM", "KILL"):
+        try:
+            subprocess.run(["pkill", f"-{sig}", "-x", "-u", DECK_USER, "kdeconnectd"], capture_output=True,
+                           env=system_env(), timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        deadline = time.monotonic() + wait
+        while pids() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        if not pids():
+            break
+    return len(found)
+
+
 def desktop_mode(pgrep: Callable[[str], bool] = _pgrep) -> bool:
     """True when Plasma (Desktop Mode) is running."""
     return pgrep("plasmashell")
@@ -131,7 +164,8 @@ class Supervisor:
                  is_desktop: Callable[[], bool] = desktop_mode,
                  exists: Callable[[str], bool] = os.path.exists,
                  clock: Callable[[], float] = time.monotonic,
-                 on_state: Callable[[State], Awaitable[None]] | None = None):
+                 on_state: Callable[[State], Awaitable[None]] | None = None,
+                 kill_strays: Callable[[], int] = kill_stray_daemons):
         self._script = Path(script)
         self._spawn = spawn
         self._run = run
@@ -142,6 +176,7 @@ class Supervisor:
         self._exists = exists
         self._clock = clock
         self._on_state = on_state
+        self._kill_strays = kill_strays
         self._lock = asyncio.Lock()
 
         self._enabled = False
@@ -243,6 +278,13 @@ class Supervisor:
         uid = self._uid if self._uid is not None else _deck_uid()
         address, private = bus_address(uid, self._exists)
         argv = ["/bin/bash", str(self._script), display, address, "1" if private else "0"]
+        try:
+            strays = await asyncio.to_thread(self._kill_strays)
+        except Exception:
+            self._log.exception("failed to stop stray kdeconnectd")
+        else:
+            if strays:
+                self._log.warning("Stopped %s stray kdeconnectd process(es) before starting", strays)
         self._log.info("Starting kdeconnectd on DISPLAY %s, bus %s", display, address)
         self.display = display
         try:

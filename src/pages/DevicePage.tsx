@@ -130,7 +130,6 @@ function InfoRow({ icon, label, value }: { icon: ReactNode; label: string; value
             {label}
           </span>
         }
-        padding="compact"
       >
         <span style={{ color: DIM }}>{value}</span>
       </Field>
@@ -171,11 +170,11 @@ function RunCommands({ dev }: { dev: string }) {
     <PanelSection title={PLUGIN_INFO[RUNCOMMAND].name}>
       {commands === null ? (
         <PanelSectionRow>
-          <Field label="Loading…" padding="compact" bottomSeparator="none" />
+          <Field label="Loading…" bottomSeparator="none" />
         </PanelSectionRow>
       ) : commands.length === 0 ? (
         <PanelSectionRow>
-          <Field label={<span style={{ color: DIM }}>No commands</span>} padding="compact" />
+          <Field label={<span style={{ color: DIM }}>No commands</span>} />
         </PanelSectionRow>
       ) : (
         commands.map((c) => (

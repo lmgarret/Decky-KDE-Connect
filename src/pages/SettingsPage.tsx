@@ -30,7 +30,8 @@ const LOG_STYLE = {
   overflowWrap: "anywhere",
   maxHeight: "240px",
   overflowY: "auto",
-  margin: 0,
+  // Inset like a Field (16px): a plain element in a PanelSectionRow gets none.
+  margin: "0 16px",
   padding: "6px",
   background: "rgba(0, 0, 0, 0.3)",
 } as const;

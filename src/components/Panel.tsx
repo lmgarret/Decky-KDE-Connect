@@ -35,7 +35,6 @@ function WarningRow({ w, onRestart }: { w: Warning; onRestart: () => void }) {
             {text}
           </span>
         }
-        padding="compact"
         bottomSeparator="none"
         focusable
         highlightOnFocus
@@ -76,7 +75,6 @@ function DeviceRow({ d }: { d: Device }) {
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
           </span>
         }
-        padding="compact"
         bottomSeparator="none"
         focusable
         highlightOnFocus
@@ -134,7 +132,7 @@ export function Panel() {
 
       {desktop && (
         <PanelSectionRow>
-          <Field label="Managed by Desktop Mode" padding="compact" bottomSeparator="none" />
+          <Field label="Managed by Desktop Mode" bottomSeparator="none" />
         </PanelSectionRow>
       )}
 
@@ -146,13 +144,12 @@ export function Panel() {
       {running && (
         <>
           <PanelSectionRow>
-            <Field label="Connected" padding="compact" bottomSeparator="none" />
+            <Field label="Connected" bottomSeparator="none" />
           </PanelSectionRow>
           {connected.length === 0 ? (
             <PanelSectionRow>
               <Field
                 label={<span style={{ color: DIM, fontSize: 13 }}>No devices connected</span>}
-                padding="compact"
                 bottomSeparator="none"
               />
             </PanelSectionRow>
