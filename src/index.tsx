@@ -2,6 +2,7 @@ import { addEventListener, definePlugin, removeEventListener, routerHook, toaste
 import { EVENTS, type Toast } from "./api";
 import { KdeConnectIcon } from "./KdeConnectIcon";
 import { Panel } from "./components/Panel";
+import { TitleView } from "./components/TitleView";
 import { go } from "./nav";
 import { KdeConnectPage } from "./pages/KdeConnectPage";
 import { ROUTES } from "./routes";
@@ -26,7 +27,7 @@ export default definePlugin(() => {
 
   return {
     name: "KDE Connect",
-    titleView: <div>KDE Connect</div>,
+    titleView: <TitleView />,
     content: <Panel />,
     icon: <KdeConnectIcon />,
     onDismount() {

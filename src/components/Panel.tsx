@@ -105,18 +105,11 @@ function Shell({ nav, children }: { nav: ReactNode; children: ReactNode }) {
 
 function Nav() {
   return (
-    <>
-      <PanelSectionRow>
-        <ButtonItem layout="below" bottomSeparator="none" onClick={() => go(ROUTES.devices)}>
-          Devices
-        </ButtonItem>
-      </PanelSectionRow>
-      <PanelSectionRow>
-        <ButtonItem layout="below" bottomSeparator="none" onClick={() => go(ROUTES.settings)}>
-          Settings
-        </ButtonItem>
-      </PanelSectionRow>
-    </>
+    <PanelSectionRow>
+      <ButtonItem layout="below" bottomSeparator="none" onClick={() => go(ROUTES.devices)}>
+        Devices
+      </ButtonItem>
+    </PanelSectionRow>
   );
 }
 
