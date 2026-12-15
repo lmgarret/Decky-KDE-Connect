@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KDE Connect for Decky: UI prototype</title>
+<style>
+  :root {
+    --bg-page: #0e141b;
+    --qam-top: #23262e;
+    --qam-bottom: #171a21;
+    --text: #ffffff;
+    --dim: #8b929a;
+    --sep: rgba(255,255,255,0.10);
+    --btn: #3d4450;
+    --btn-hover: #4a5260;
+    --focus: rgba(255,255,255,0.12);
+    --blue: #1a9fff;
+    --amber: #e0a030;
+    --red: #d94141;
+    --green: #5ba32b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05070a; color: var(--text);
+    font-family: "Motiva Sans", "Inter", "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px; }
+
+  /* Prototype controls (not part of the UI) */
+  .proto { width: 1280px; max-width: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-size: 13px; color: #c7ccd1; }
+  .proto b { margin-right: 6px; color: #fff; }
+  .proto button { background: #262b33; color: #dfe3e7; border: 1px solid #3a414c; border-radius: 4px;
+    padding: 5px 9px; font: inherit; cursor: pointer; }
+  .proto button:hover { background: #313844; }
+  .proto .note { width: 100%; color: var(--dim); font-size: 12px; }
+
+  /* The Deck screen, 1280x800 */
+  .screen { position: relative; width: 1280px; height: 800px; overflow: hidden; border-radius: 10px;
+    background: radial-gradient(ellipse at 30% 40%, #2b3d55 0%, #121a26 55%, #090c11 100%);
+    box-shadow: 0 0 0 10px #15171b, 0 20px 60px rgba(0,0,0,.6); transform-origin: top center; }
+  .game { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.08); font-size: 120px; font-weight: 800; letter-spacing: 8px; user-select: none; }
+
+  /* Quick Access Menu */
+  .qam { position: absolute; top: 0; right: 0; bottom: 0; width: 360px; display: flex;
+    background: linear-gradient(180deg, var(--qam-top), var(--qam-bottom)); box-shadow: -8px 0 30px rgba(0,0,0,.5); }
+  .qam-tabs { width: 44px; background: #0f1217; display: flex; flex-direction: column; align-items: center;
+    padding-top: 14px; gap: 18px; color: var(--dim); }
+  .qam-tabs .on { color: #fff; }
+  .qam-body { flex: 1; overflow-y: auto; }
+  .qam-title { font-size: 20px; font-weight: 700; padding: 16px 16px 14px; border-bottom: 1px solid var(--sep); }
+
+  .section { padding: 8px 16px 12px; }
+  .section-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: #c2c7cc; margin: 10px 0 6px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px;
+    border-bottom: 1px solid var(--sep); font-size: 15px; padding: 0 6px; margin: 0 -6px; border-radius: 2px; }
+  .row.compact { min-height: 32px; border-bottom: none; font-size: 14px; }
+  .row.nosep { border-bottom: none; }
+  .row.focusable { cursor: pointer; }
+  .row.focusable:hover, .row.focusable:focus-visible { background: var(--focus); outline: none; }
+  .row .label { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .row .label > span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .desc { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; }
+  .value { color: var(--dim); font-size: 13px; display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+  .toggle { width: 46px; height: 26px; border-radius: 13px; background: #5b626c; position: relative;
+    cursor: pointer; flex: 0 0 auto; transition: background .15s; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    border-radius: 50%; background: #e7e9eb; transition: left .15s; }
+  .toggle.on { background: var(--blue); }
+  .toggle.on::after { left: 23px; background: #fff; }
+  .toggle.disabled { opacity: .4; pointer-events: none; }
+
+  .btn { display: block; width: 100%; background: var(--btn); color: #fff; border: none; border-radius: 2px;
+    padding: 10px; font: inherit; font-size: 15px; cursor: pointer; margin: 8px 0; text-align: center; }
+  .btn:hover, .btn:focus-visible { background: var(--btn-hover); outline: none; }
+  .btn.primary { background: var(--blue); }
+  .btn.danger { color: #ffb3b3; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row .btn { margin: 6px 0; }
+  .btn.small { width: auto; padding: 6px 12px; font-size: 13px; margin: 0; }
+
+  .warn { display: flex; align-items: center; gap: 8px; color: var(--amber); font-size: 13px; padding: 8px 6px;
+    margin: 4px -6px; border-radius: 2px; cursor: pointer; }
+  .warn:hover { background: var(--focus); }
+  .warn.error { color: #ff8a8a; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+  .empty { color: var(--dim); font-size: 14px; padding: 10px 0; }
+
+  .icon { width: 20px; height: 20px; flex: 0 0 auto; }
+  .icon.sm { width: 16px; height: 16px; }
+  .icon.lg { width: 40px; height: 40px; }
+  .charging { color: var(--green); }
+  .low { color: var(--red); }
+
+  /* Full-screen pages */
+  .page { position: absolute; inset: 0; background: var(--bg-page); display: none; flex-direction: column; }
+  .page.open { display: flex; }
+  .page-head { display: flex; align-items: center; gap: 14px; padding: 26px 48px 10px; }
+  .page-head h1 { margin: 0; font-size: 30px; }
+  .page-head .sub { color: var(--dim); font-size: 14px; margin-top: 4px; }
+  .page-body { flex: 1; overflow-y: auto; padding: 0 48px 80px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .page .row { font-size: 16px; min-height: 52px; }
+  .page .section-title { font-size: 12px; margin-top: 24px; }
+  .back { position: absolute; bottom: 0; left: 0; right: 0; height: 44px; background: #0a0e13;
+    border-top: 1px solid var(--sep); display: flex; align-items: center; justify-content: flex-end; gap: 20px;
+    padding: 0 24px; font-size: 13px; color: #c7ccd1; }
+  .glyph { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+    border-radius: 50%; font-size: 12px; font-weight: 700; margin-right: 6px; color: #111; }
+  .glyph.a { background: #c7ccd1; } .glyph.b { background: #c7ccd1; }
+  .back span { cursor: pointer; }
+
+  input[type=text], select { width: 100%; background: #0b0f14; color: #fff; border: 1px solid #3a414c;
+    border-radius: 2px; padding: 9px 10px; font: inherit; font-size: 15px; }
+  .field { padding: 10px 0 14px; border-bottom: 1px solid var(--sep); }
+  .field label { display: block; font-size: 16px; margin-bottom: 8px; }
+  .field .hint { font-size: 12px; color: var(--dim); margin-top: 6px; }
+  .cmd { font-family: ui-monospace, monospace; font-size: 12px; color: var(--dim); }
+  .tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 2px; border: 1px solid var(--dim);
+    color: #b8bcbf; }
+  .logs { background: #05080b; border: 1px solid var(--sep); border-radius: 2px; font: 12px/1.5 ui-monospace, monospace;
+    color: #9aa3ad; padding: 10px; height: 220px; overflow: auto; white-space: pre; }
+
+  /* Toasts (Steam style, bottom right above the QAM edge) */
+  .toasts { position: absolute; right: 16px; bottom: 56px; display: flex; flex-direction: column; gap: 8px;
+    z-index: 10; pointer-events: none; }
+  .qam-open .toasts { right: 376px; }
+  .toast { width: 330px; background: linear-gradient(135deg, #2a2f38, #1c2027); border-radius: 4px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.6); padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start;
+    animation: in .2s ease-out; pointer-events: auto; }
+  .toast .t { font-size: 14px; font-weight: 700; }
+  .toast .b { font-size: 13px; color: #c7ccd1; margin-top: 2px; }
+  .toast .app { font-size: 11px; color: var(--dim); margin-bottom: 2px; }
+  .toast .acts { display: flex; gap: 6px; margin-top: 8px; }
+  @keyframes in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* Modal */
+  .modal-bg { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center;
+    justify-content: center; z-index: 20; }
+  .modal-bg.open { display: flex; }
+  .modal { width: 520px; background: #23262e; border-radius: 4px; padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,.7); }
+  .modal h2 { margin: 0 0 8px; font-size: 22px; }
+  .modal p { color: #c7ccd1; font-size: 15px; margin: 0 0 16px; }
+  .key { font-family: ui-monospace, monospace; letter-spacing: 2px; font-size: 22px; color: #fff; text-align: center;
+    background: #0b0f14; padding: 10px; border-radius: 2px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<div class="proto">
+  <b>Prototype controls:</b>
+  <button data-sim="notif">Phone notification</button>
+  <button data-sim="call">Incoming call</button>
+  <button data-sim="file">File received</button>
+  <button data-sim="pair">Pairing request</button>
+  <button data-sim="disconnect">Laptop goes away</button>
+  <button data-sim="stop">Daemon stops</button>
+  <button data-sim="qam">Toggle Quick Access menu</button>
+  <button data-sim="reset">Reset</button>
+  <span class="note">Click rows and buttons as you would with the Deck's A button. "B: Back" in the footer closes a page. Fake data, nothing is saved.</span>
+</div>
+
+<div class="screen qam-open" id="screen">
+  <div class="game">GAME</div>
+
+  <!-- Quick Access Menu -->
+  <div class="qam" id="qam">
+    <div class="qam-tabs">
+      <svg class="icon sm" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"/></svg>
+      <svg class="icon sm" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zm1 5v4l3 2-1 1.5-4-2.5V8z"/></svg>
+      <svg class="icon sm" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+      <span class="on"><svg class="icon sm" viewBox="0 0 22 22" fill="currentColor"><path d="m5 3v16h12v-16zm1 1h10v14h-10z"/><path d="m7 5v12l8-.002V5Zm3.12 3.056v2.453l1.77-2.413 1.448.322-1.85 2.413 1.85 2.533-1.448.442-1.77-2.614v2.372L8.753 13.766V8.177Z"/></svg></span>
+    </div>
+    <div class="qam-body">
+      <div class="qam-title">KDE Connect</div>
+      <div id="panel"></div>
+    </div>
+  </div>
+
+  <!-- Pages -->
+  <div class="page" id="page-device"></div>
+  <div class="page" id="page-devices"></div>
+  <div class="page" id="page-settings"></div>
+  <div class="page" id="page-plugins"></div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <div class="modal-bg" id="modal"><div class="modal" id="modal-body"></div></div>
+</div>
+
+<script>
+/* ---------- Icons ---------- */
+const ICONS = {
+  smartphone: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2.5" width="10" height="19" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg>',
+  tablet: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>',
+  laptop: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="14" height="10" rx="1"/><path d="M2.5 18.5h19l-1.5-2H4z"/></svg>',
+  desktop: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M9 20h6M12 16v4"/></svg>',
+  tv: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="5" width="19" height="12" rx="1"/><path d="M8 20h8M9 2.5l3 2.5 3-2.5"/></svg>',
+  bell: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 16V11a6 6 0 1112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/></svg>',
+  phoneCall: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.6 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.6 3.6a1 1 0 01-.25 1z"/></svg>',
+  file: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2.5h8l4 4V21.5H6z"/><path d="M14 2.5v4h4"/></svg>',
+  link: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>',
+  warn: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z"/></svg>',
+};
+function batteryIcon(pct, charging) {
+  const w = Math.max(1, Math.round(13 * pct / 100));
+  const cls = charging ? "charging" : (pct <= 15 ? "low" : "");
+  return `<svg class="icon sm ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+    <rect x="2.5" y="7" width="17" height="10" rx="1.5"/><rect x="20" y="10" width="2" height="4" fill="currentColor" stroke="none"/>
+    <rect x="4.5" y="9" width="${w}" height="6" fill="currentColor" stroke="none"/>
+    ${charging ? '<path d="M12 7.5l-3 5h3l-1 4 4-5.5h-3l1-3.5z" fill="#171a21" stroke="none"/>' : ''}</svg>`;
+}
+function signalIcon(bars) {
+  let s = '<svg class="icon sm" viewBox="0 0 24 24" fill="currentColor">';
+  for (let i = 0; i < 4; i++) {
+    const h = 5 + i * 5;
+    s += `<rect x="${3 + i * 5}" y="${21 - h}" width="3.5" height="${h}" opacity="${i < bars ? 1 : 0.25}"/>`;
+  }
+  return s + '</svg>';
+}
+
+/* ---------- Fake state ---------- */
+function initialState() {
+  return {
+    enabled: true,
+    daemon: "running", // running | stopped
+    devices: [
+      { id: "pixel", name: "Pixel 8", type: "smartphone", status: "connected",
+        battery: 80, charging: true, sims: [{ name: "SIM 1", network: "5G", bars: 3 }] },
+      { id: "framework", name: "framework", type: "laptop", status: "connected",
+        battery: 54, charging: false, sims: [] },
+      { id: "tab", name: "Tab S9", type: "tablet", status: "available" },
+      { id: "tv", name: "Living room TV", type: "tv", status: "available" },
+      { id: "old", name: "Old Pixel 4a", type: "smartphone", status: "remembered" },
+    ],
+    pairingRequest: null,
+    selected: null,
+    plugins: {
+      pixel: { notifications: true, mousepad: true, volume: true, runcommand: true, pausemusic: true,
+               battery: true, connectivity: true, share: true },
+      framework: { notifications: false, mousepad: true, volume: true, runcommand: false, pausemusic: true,
+               battery: true, connectivity: true, share: true },
+    },
+    notifApps: { pixel: { Signal: true, WhatsApp: true, Gmail: false, Discord: true } },
+    commands: [
+      { name: "Suspend Deck", cmd: "systemctl suspend" },
+      { name: "Screenshot folder size", cmd: "du -sh ~/.steam/steam/userdata/*/760" },
+    ],
+    settings: { startOnBoot: true, deviceName: "steamdeck", downloads: "/home/deck/Downloads",
+                callToasts: true, fileToasts: true },
+  };
+}
+let S = initialState();
+
+const PLUGIN_NAMES = [
+  ["battery", "Battery monitor", "Show your phone's battery on the Deck"],
+  ["connectivity", "Connectivity monitor", "Show your phone's signal on the Deck"],
+  ["notifications", "Receive notifications", "Show phone notifications as toasts"],
+  ["pausemusic", "Pause media during calls", "Pause the Deck's media when a call comes in"],
+  ["mousepad", "Remote input", "Use the phone as a touchpad and keyboard"],
+  ["volume", "Volume control", "Control the Deck's volume from the phone"],
+  ["runcommand", "Run command", "Let the phone run commands on the Deck"],
+  ["share", "Share and receive", "Receive files and links from the phone"],
+];
+
+/* ---------- Helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const dev = (id) => S.devices.find((d) => d.id === id);
+const connected = () => S.devices.filter((d) => d.status === "connected");
+const tog = (on, act, disabled) => `<div class="toggle ${on ? "on" : ""} ${disabled ? "disabled" : ""}" data-act="${act}"></div>`;
+function batteryText(d) {
+  return d.battery == null ? "Battery: No info" : `${d.battery}%${d.charging ? " (Charging)" : ""}`;
+}
+function signalText(d) {
+  if (!d.sims || d.sims.length === 0) return null;
+  return d.sims.map((s) => (s.bars <= 0 ? `${s.name}: No signal` : `${s.name}: ${s.network}`)).join(" · ");
+}
+function footer() {
+  return `<div class="back"><span data-act="back"><span class="glyph b">B</span>Back</span></div>`;
+}
+
+/* ---------- Quick Access panel ---------- */
+function renderPanel() {
+  let h = '<div class="section">';
+  h += `<div class="row">Enable${tog(S.enabled, "toggle-enabled")}</div>`;
+
+  if (S.enabled && S.daemon === "stopped") {
+    h += `<div class="warn error" data-act="restart"><span class="dot"></span>KDE Connect stopped · Select to restart</div>`;
+  }
+  if (S.enabled && S.pairingRequest) {
+    const d = dev(S.pairingRequest);
+    h += `<div class="warn" data-act="open-pair"><span class="dot"></span>Pairing request from “${d.name}”</div>`;
+  }
+
+  if (S.enabled && S.daemon === "running") {
+    h += '<div class="section-title">Connected</div>';
+    const list = connected();
+    if (list.length === 0) h += '<div class="empty">No devices connected</div>';
+    for (const d of list) {
+      const sim = d.sims && d.sims[0];
+      h += `<div class="row compact focusable" tabindex="0" data-act="open-device" data-id="${d.id}">
+        <span class="label">${ICONS[d.type]}<span class="name">${d.name}</span></span>
+        <span class="value">${sim ? signalIcon(sim.bars) + `<span>${sim.bars > 0 ? sim.network : "–"}</span>` : ""}
+          ${d.battery != null ? batteryIcon(d.battery, d.charging) + `<span>${d.battery}%</span>` : ""}</span>
+      </div>`;
+    }
+  } else if (!S.enabled) {
+    h += '<div class="empty">Turn on to connect to your devices.</div>';
+  }
+
+  h += `<button class="btn" data-act="open-devices">Devices</button>`;
+  h += `<button class="btn" data-act="open-settings">Settings</button>`;
+  h += '</div>';
+  $("panel").innerHTML = h;
+}
+
+/* ---------- Device page ---------- */
+function renderDevice() {
+  const d = dev(S.selected);
+  if (!d) return;
+  const p = S.plugins[d.id] || {};
+  let h = `<div class="page-head">${ICONS[d.type].replace('class="icon"', 'class="icon lg"')}
+    <div><h1>${d.name}</h1><div class="sub">Connected</div></div></div><div class="page-body"><div class="cols"><div>`;
+
+  // Information
+  h += '<div class="section-title">Information</div>';
+  if (p.battery) h += `<div class="row"><span class="label">${batteryIcon(d.battery, d.charging)}Battery</span><span class="value">${batteryText(d)}</span></div>`;
+  const sig = signalText(d);
+  if (p.connectivity && sig) {
+    for (const s of d.sims) h += `<div class="row"><span class="label">${signalIcon(s.bars)}${s.name}</span><span class="value">${s.bars > 0 ? s.network : "No signal"}</span></div>`;
+  }
+
+  // Controls
+  h += '<div class="section-title">Controls</div>';
+  h += `<div class="row"><span>Notifications<span class="desc">Show phone notifications as toasts</span></span>${tog(p.notifications, "plugin:notifications")}</div>`;
+  if (p.notifications && S.notifApps[d.id]) {
+    for (const [app, on] of Object.entries(S.notifApps[d.id])) {
+      h += `<div class="row compact" style="padding-left:24px">${app}${tog(on, "notifapp:" + app)}</div>`;
+    }
+  }
+  h += `<div class="row"><span>Remote input<span class="desc">Use the phone as a touchpad and keyboard</span></span>${tog(p.mousepad, "plugin:mousepad")}</div>`;
+  h += `<div class="row"><span>Volume control<span class="desc">Control the Deck's volume from the phone</span></span>${tog(p.volume, "plugin:volume")}</div>`;
+  h += '</div><div>';
+
+  // Run command
+  h += '<div class="section-title">Run command</div>';
+  if (!p.runcommand) {
+    h += `<div class="row"><span>Run command<span class="desc">Let ${d.name} run commands on the Deck</span></span>${tog(false, "plugin:runcommand")}</div>`;
+  } else {
+    h += `<div class="row nosep" style="color:var(--dim);font-size:13px">Commands ${d.name} can run on this Deck</div>`;
+    S.commands.forEach((c, i) => {
+      h += `<div class="row"><span>${c.name}<span class="desc cmd">${c.cmd}</span></span>
+        <button class="btn small danger" data-act="del-cmd" data-i="${i}">Remove</button></div>`;
+    });
+    h += `<button class="btn" data-act="add-cmd">Add command</button>`;
+  }
+
+  // Actions
+  h += '<div class="section-title">Actions</div>';
+  h += `<button class="btn" data-act="open-plugins">Plugin Settings</button>`;
+  h += `<button class="btn danger" data-act="unpair" data-id="${d.id}">Unpair</button>`;
+  h += '</div></div></div>' + footer();
+  $("page-device").innerHTML = h;
+}
+
+/* ---------- Devices page ---------- */
+function renderDevices() {
+  let h = `<div class="page-head"><div><h1>Devices</h1><div class="sub">This device: ${S.settings.deviceName}</div></div></div><div class="page-body" style="max-width:760px">`;
+  const groups = [["connected", "Connected"], ["available", "Available"], ["remembered", "Remembered"]];
+  for (const [st, title] of groups) {
+    const list = S.devices.filter((d) => d.status === st);
+    h += `<div class="section-title">${title}</div>`;
+    if (list.length === 0) h += '<div class="empty">No devices</div>';
+    for (const d of list) {
+      let right = "";
+      if (st === "connected") right = `<span class="value">${d.battery != null ? batteryIcon(d.battery, d.charging) + d.battery + "%" : ""}</span>`;
+      if (st === "available") {
+        right = S.pairingRequest === d.id
+          ? `<span class="btn-row"><button class="btn small primary" data-act="accept" data-id="${d.id}">Accept</button><button class="btn small" data-act="reject" data-id="${d.id}">Reject</button></span>`
+          : d.requested ? '<span class="value">Waiting for the device…</span>'
+          : `<button class="btn small" data-act="request" data-id="${d.id}">Request pairing</button>`;
+      }
+      if (st === "remembered") right = `<button class="btn small danger" data-act="unpair" data-id="${d.id}">Unpair</button>`;
+      h += `<div class="row ${st === "connected" ? "focusable" : ""}" ${st === "connected" ? `data-act="open-device" data-id="${d.id}" tabindex="0"` : ""}>
+        <span class="label" style="${st === "remembered" ? "color:var(--dim)" : ""}">${ICONS[d.type]}<span class="name">${d.name}</span></span>${right}</div>`;
+    }
+  }
+  h += `<button class="btn" data-act="refresh" style="margin-top:20px">Refresh</button>`;
+  h += '</div>' + footer();
+  $("page-devices").innerHTML = h;
+}
+
+/* ---------- Plugin settings page ---------- */
+function renderPlugins() {
+  const d = dev(S.selected);
+  if (!d) return;
+  const p = S.plugins[d.id];
+  let h = `<div class="page-head"><div><h1>Plugin Settings</h1><div class="sub">${d.name}</div></div></div><div class="page-body" style="max-width:760px">`;
+  for (const [key, name, desc] of PLUGIN_NAMES) {
+    h += `<div class="row"><span>${name}<span class="desc">${desc}</span></span>${tog(p[key], "plugin:" + key)}</div>`;
+  }
+  h += '</div>' + footer();
+  $("page-plugins").innerHTML = h;
+}
+
+/* ---------- Settings page ---------- */
+function renderSettings() {
+  const s = S.settings;
+  let h = `<div class="page-head"><div><h1>Settings</h1></div></div><div class="page-body"><div class="cols"><div>`;
+  h += `<div class="row">Start on boot${tog(s.startOnBoot, "set:startOnBoot")}</div>`;
+  h += `<div class="field"><label>Device name</label><input type="text" value="${s.deviceName}" data-input="deviceName">
+        <div class="hint">How this Deck appears on your other devices</div></div>`;
+  h += `<div class="field"><label>Save received files to</label><input type="text" value="${s.downloads}" data-input="downloads"></div>`;
+  h += '<div class="section-title">Toasts</div>';
+  h += `<div class="row">Incoming calls${tog(s.callToasts, "set:callToasts")}</div>`;
+  h += `<div class="row">Received files${tog(s.fileToasts, "set:fileToasts")}</div>`;
+  h += '</div><div>';
+  h += '<div class="section-title">Troubleshooting</div>';
+  h += `<div class="row"><span>KDE Connect daemon</span><span class="value">${S.daemon === "running" ? "Running · restarted 0 times" : "Stopped"}</span></div>`;
+  h += `<div class="logs">2026-12-15 20:01:02 Starting kdeconnectd on DISPLAY :0
+2026-12-15 20:01:03 kdeconnect.core: Starting KDE Connect daemon
+2026-12-15 20:01:03 kdeconnect.core: TCP server listening on 1716
+2026-12-15 20:01:05 kdeconnect.core: Pixel 8 connected (lan)
+2026-12-15 20:03:44 kdeconnect.core: framework connected (lan)</div>`;
+  h += `<div class="btn-row"><button class="btn" data-act="restart">Restart KDE Connect</button><button class="btn" data-act="copylogs">Copy logs</button></div>`;
+  h += '</div></div></div>' + footer();
+  $("page-settings").innerHTML = h;
+}
+
+/* ---------- Navigation ---------- */
+let stack = [];
+function openPage(name) { stack.push(name); renderAll(); }
+function back() { stack.pop(); renderAll(); }
+function renderAll() {
+  renderPanel();
+  for (const p of ["device", "devices", "settings", "plugins"]) $("page-" + p).classList.remove("open");
+  const top = stack[stack.length - 1];
+  if (top) {
+    ({ device: renderDevice, devices: renderDevices, settings: renderSettings, plugins: renderPlugins })[top]();
+    $("page-" + top).classList.add("open");
+    $("screen").classList.remove("qam-open");
+    $("qam").style.display = "none";
+  } else {
+    $("qam").style.display = qamOpen ? "flex" : "none";
+    $("screen").classList.toggle("qam-open", qamOpen);
+  }
+}
+let qamOpen = true;
+
+/* ---------- Toasts and modal ---------- */
+function toast({ icon, app, title, body, actions = [] }, ms = 5000) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `${icon}<div style="flex:1">${app ? `<div class="app">${app}</div>` : ""}<div class="t">${title}</div><div class="b">${body}</div>
+    ${actions.length ? `<div class="acts">${actions.map((a, i) => `<button class="btn small ${i === 0 ? "primary" : ""}" data-i="${i}">${a.label}</button>`).join("")}</div>` : ""}</div>`;
+  el.querySelectorAll("button").forEach((b) => b.onclick = () => { actions[+b.dataset.i].run(); el.remove(); });
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+function modal(html) { $("modal-body").innerHTML = html; $("modal").classList.add("open"); }
+function closeModal() { $("modal").classList.remove("open"); }
+
+function pairModal(id) {
+  const d = dev(id);
+  modal(`<h2>Pairing request</h2><p>${ICONS[d.type]} <b>${d.name}</b> wants to pair with this Deck. Check that the same key shows on both devices.</p>
+    <div class="key">7F3A 91C2 4D08</div>
+    <div class="btn-row"><button class="btn primary" data-act="accept" data-id="${id}">Accept</button>
+    <button class="btn" data-act="reject" data-id="${id}">Reject</button></div>`);
+}
+
+/* ---------- Actions ---------- */
+function act(name, el) {
+  const id = el.dataset.id;
+  if (name.startsWith("plugin:")) {
+    const k = name.slice(7);
+    S.plugins[S.selected][k] = !S.plugins[S.selected][k];
+  } else if (name.startsWith("notifapp:")) {
+    const app = name.slice(9);
+    S.notifApps[S.selected][app] = !S.notifApps[S.selected][app];
+  } else if (name.startsWith("set:")) {
+    const k = name.slice(4);
+    S.settings[k] = !S.settings[k];
+  } else switch (name) {
+    case "toggle-enabled": S.enabled = !S.enabled; break;
+    case "open-device": S.selected = id; openPage("device"); return;
+    case "open-devices": openPage("devices"); return;
+    case "open-settings": openPage("settings"); return;
+    case "open-plugins": openPage("plugins"); return;
+    case "open-pair": pairModal(S.pairingRequest); return;
+    case "back": back(); return;
+    case "restart": S.daemon = "running"; toast({ icon: ICONS.laptop.replace("currentColor", "#8b929a"), title: "KDE Connect", body: "Restarted" }, 2500); break;
+    case "accept": {
+      const d = dev(id); d.status = "connected"; d.battery = 62; d.charging = false; d.sims = []; d.requested = false;
+      S.plugins[id] = { notifications: true, mousepad: true, volume: true, runcommand: false, pausemusic: true, battery: true, connectivity: true, share: true };
+      S.pairingRequest = null; closeModal();
+      toast({ icon: ICONS[d.type], title: "KDE Connect", body: `Paired with ${d.name}` }, 3000);
+      break;
+    }
+    case "reject": S.pairingRequest = null; closeModal(); break;
+    case "request": {
+      const d = dev(id); d.requested = true;
+      setTimeout(() => { d.requested = false; d.status = "connected"; d.battery = 91; d.charging = true; d.sims = [];
+        S.plugins[id] = { notifications: false, mousepad: true, volume: true, runcommand: false, pausemusic: false, battery: true, connectivity: true, share: true };
+        toast({ icon: ICONS[d.type], title: "KDE Connect", body: `Paired with ${d.name}` }, 3000); renderAll(); }, 2500);
+      break;
+    }
+    case "unpair": {
+      const d = dev(id);
+      modal(`<h2>Unpair ${d.name}?</h2><p>You will need to pair again to use it with this Deck.</p>
+        <div class="btn-row"><button class="btn danger" data-act="confirm-unpair" data-id="${id}">Unpair</button>
+        <button class="btn" data-act="close-modal">Cancel</button></div>`);
+      return;
+    }
+    case "confirm-unpair": {
+      const d = dev(id); d.status = "available"; closeModal();
+      if (stack[stack.length - 1] !== "devices") { stack = []; openPage("devices"); return; }
+      break;
+    }
+    case "close-modal": closeModal(); return;
+    case "del-cmd": S.commands.splice(+el.dataset.i, 1); break;
+    case "add-cmd":
+      modal(`<h2>Add command</h2>
+        <div class="field"><label>Name</label><input type="text" id="cmd-name" placeholder="Shown on the phone"></div>
+        <div class="field"><label>Command</label><input type="text" id="cmd-cmd" placeholder="Runs as the deck user"></div>
+        <div class="btn-row"><button class="btn primary" data-act="save-cmd">Add</button><button class="btn" data-act="close-modal">Cancel</button></div>`);
+      return;
+    case "save-cmd": {
+      const n = $("cmd-name").value.trim(), c = $("cmd-cmd").value.trim();
+      if (n && c) S.commands.push({ name: n, cmd: c });
+      closeModal(); break;
+    }
+    case "refresh": toast({ icon: ICONS.laptop, title: "KDE Connect", body: "Looking for devices…" }, 2000); break;
+    case "copylogs": toast({ icon: ICONS.file, title: "KDE Connect", body: "Logs copied" }, 2000); break;
+  }
+  renderAll();
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]");
+  if (el && !el.closest(".proto")) act(el.dataset.act, el);
+});
+document.addEventListener("input", (e) => {
+  const k = e.target.dataset && e.target.dataset.input;
+  if (k) S.settings[k] = e.target.value;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" || e.key === "Backspace" && e.target.tagName !== "INPUT") {
+    if ($("modal").classList.contains("open")) closeModal(); else if (stack.length) back();
+  }
+});
+
+/* ---------- Simulations ---------- */
+document.querySelectorAll("[data-sim]").forEach((b) => b.onclick = () => {
+  const pixel = dev("pixel");
+  switch (b.dataset.sim) {
+    case "notif":
+      toast({ icon: ICONS.bell, app: "Signal · Pixel 8", title: "Alex", body: "Are we still on for tonight?" });
+      break;
+    case "call":
+      toast({ icon: ICONS.phoneCall, app: "Pixel 8", title: "Incoming call", body: "Mom · Media paused", actions: [] }, 6000);
+      break;
+    case "file":
+      toast({ icon: ICONS.file, app: "Pixel 8", title: "File received", body: "IMG_2041.jpg · saved to Downloads",
+        actions: [{ label: "OK", run: () => {} }] }, 6000);
+      break;
+    case "pair": {
+      const d = dev("tab");
+      if (d.status !== "available") { d.status = "available"; }
+      S.pairingRequest = "tab";
+      toast({ icon: ICONS.tablet, app: "KDE Connect", title: "Pairing request", body: "Tab S9 wants to pair",
+        actions: [{ label: "Review", run: () => pairModal("tab") }] }, 8000);
+      break;
+    }
+    case "disconnect": {
+      const d = dev("framework");
+      d.status = d.status === "connected" ? "remembered" : "connected";
+      break;
+    }
+    case "stop": S.daemon = "stopped"; break;
+    case "qam": if (!stack.length) qamOpen = !qamOpen; break;
+    case "reset": S = initialState(); stack = []; qamOpen = true; closeModal(); break;
+  }
+  renderAll();
+});
+
+/* Scale the 1280x800 screen to fit the window */
+function fit() {
+  const s = Math.min(1, (window.innerWidth - 40) / 1280);
+  $("screen").style.transform = `scale(${s})`;
+  $("screen").style.marginBottom = `${(s - 1) * 800}px`;
+}
+window.addEventListener("resize", fit);
+fit();
+renderAll();
+</script>
+</body>
+</html>
