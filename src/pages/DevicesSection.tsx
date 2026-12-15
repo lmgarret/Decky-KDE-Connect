@@ -1,25 +1,25 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   ButtonItem,
+  DialogBody,
   DialogButton,
+  DialogControlsSection,
+  DialogControlsSectionHeader,
   Field,
   Focusable,
   Navigation,
-  PanelSection,
-  PanelSectionRow,
 } from "@decky/ui";
-import { pair, type Device, type PairAction } from "../api";
-import { Page } from "../components/Page";
+import { pair, type Device, type PairAction, type Snapshot } from "../api";
 import { showUnpairDialog } from "../components/UnpairDialog";
 import { BatteryIcon, DeviceIcon } from "../icons";
 import { notify, notifyResult } from "../notify";
 import { devicePath } from "../routes";
-import { useSnapshot } from "../useSnapshot";
 import { byStatus } from "../view";
 
 const DIM = "#8b929a";
 
-const SUBTITLE_STYLE: CSSProperties = { padding: "0 16px 8px", fontSize: 13, color: DIM };
+// Room under the last row for Steam's footer, which overlays the bottom of the section.
+const BODY_STYLE = { paddingBottom: 48 } as const;
 const NAME_STYLE: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 const BUTTONS_STYLE: CSSProperties = { display: "flex", gap: 8 };
 const BUTTON_STYLE: CSSProperties = { width: "auto", minWidth: 0, padding: "0 16px", height: 32, lineHeight: "32px" };
@@ -34,44 +34,36 @@ function Name({ d, dim }: { d: Device; dim?: boolean }) {
 }
 
 function Empty() {
-  return (
-    <PanelSectionRow>
-      <Field label={<span style={{ color: DIM, fontSize: 13 }}>No devices</span>} bottomSeparator="none" />
-    </PanelSectionRow>
-  );
+  return <Field label={<span style={{ color: DIM, fontSize: 13 }}>No devices</span>} bottomSeparator="none" />;
 }
 
 /** A device row whose right side is a row of gamepad-focusable buttons. */
 function ButtonRow({ d, dim, children }: { d: Device; dim?: boolean; children: ReactNode }) {
   return (
-    <PanelSectionRow>
-      <Field label={<Name d={d} dim={dim} />} bottomSeparator="none">
-        <Focusable style={BUTTONS_STYLE} flow-children="horizontal">
-          {children}
-        </Focusable>
-      </Field>
-    </PanelSectionRow>
+    <Field label={<Name d={d} dim={dim} />} bottomSeparator="none">
+      <Focusable style={BUTTONS_STYLE} flow-children="horizontal">
+        {children}
+      </Focusable>
+    </Field>
   );
 }
 
 function ConnectedRow({ d }: { d: Device }) {
   return (
-    <PanelSectionRow>
-      <Field
-        label={<Name d={d} />}
-        bottomSeparator="none"
-        focusable
-        highlightOnFocus
-        onActivate={() => Navigation.Navigate(devicePath(d.id))}
-      >
-        {d.battery !== null && (
-          <span style={{ display: "flex", alignItems: "center", gap: 6, color: DIM, fontSize: 13 }}>
-            <BatteryIcon level={d.battery} charging={d.charging ?? false} />
-            <span>{d.battery}%</span>
-          </span>
-        )}
-      </Field>
-    </PanelSectionRow>
+    <Field
+      label={<Name d={d} />}
+      bottomSeparator="none"
+      focusable
+      highlightOnFocus
+      onActivate={() => Navigation.Navigate(devicePath(d.id))}
+    >
+      {d.battery !== null && (
+        <span style={{ display: "flex", alignItems: "center", gap: 6, color: DIM, fontSize: 13 }}>
+          <BatteryIcon level={d.battery} charging={d.charging ?? false} />
+          <span>{d.battery}%</span>
+        </span>
+      )}
+    </Field>
   );
 }
 
@@ -98,11 +90,9 @@ function AvailableRow({
   }
   if (d.pairRequested) {
     return (
-      <PanelSectionRow>
-        <Field label={<Name d={d} />} bottomSeparator="none">
-          <span style={{ color: DIM, fontSize: 13 }}>Waiting for the device…</span>
-        </Field>
-      </PanelSectionRow>
+      <Field label={<Name d={d} />} bottomSeparator="none">
+        <span style={{ color: DIM, fontSize: 13 }}>Waiting for the device…</span>
+      </Field>
     );
   }
   return (
@@ -124,8 +114,8 @@ function RememberedRow({ d, onDone }: { d: Device; onDone: () => void }) {
   );
 }
 
-export function DevicesPage() {
-  const { snapshot, refresh } = useSnapshot();
+/** This Deck's name, then connected, available and remembered devices: pairing and unpairing. */
+export function DevicesSection({ snapshot, refresh }: { snapshot: Snapshot; refresh: () => Promise<void> }) {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
 
   function setBusy(id: string, busy: boolean) {
@@ -150,64 +140,59 @@ export function DevicesPage() {
     }
   }
 
-  const refreshButton = (
-    <PanelSection>
-      <PanelSectionRow>
-        <ButtonItem layout="below" onClick={() => void refresh()}>
-          Refresh
-        </ButtonItem>
-      </PanelSectionRow>
-    </PanelSection>
+  const thisDevice = (
+    <DialogControlsSection>
+      <DialogControlsSectionHeader>This device</DialogControlsSectionHeader>
+      <Field label={snapshot.announcedName} bottomSeparator="none" />
+    </DialogControlsSection>
   );
-
-  if (snapshot === null) {
-    return (
-      <Page title="Devices">
-        <PanelSection spinner />
-      </Page>
-    );
-  }
-
-  const subtitle = <div style={SUBTITLE_STYLE}>This device: {snapshot.announcedName}</div>;
+  const refreshButton = (
+    <DialogControlsSection>
+      <ButtonItem layout="below" onClick={() => void refresh()}>
+        Refresh
+      </ButtonItem>
+    </DialogControlsSection>
+  );
 
   if (snapshot.daemon !== "running") {
     const line = snapshot.daemon === "desktop" ? "Managed by Desktop Mode" : "KDE Connect is not running";
     return (
-      <Page title="Devices">
-        {subtitle}
-        <PanelSection>
-          <PanelSectionRow>
-            <Field label={line} bottomSeparator="none" />
-          </PanelSectionRow>
-        </PanelSection>
+      <DialogBody style={BODY_STYLE}>
+        {thisDevice}
+        <DialogControlsSection>
+          <Field label={line} bottomSeparator="none" />
+        </DialogControlsSection>
         {refreshButton}
-      </Page>
+      </DialogBody>
     );
   }
 
   const groups = byStatus(snapshot.devices);
 
   return (
-    <Page title="Devices">
-      {subtitle}
-      <PanelSection title="Connected">
+    <DialogBody style={BODY_STYLE}>
+      {thisDevice}
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>Connected</DialogControlsSectionHeader>
         {groups.connected.length === 0 ? <Empty /> : groups.connected.map((d) => <ConnectedRow key={d.id} d={d} />)}
-      </PanelSection>
-      <PanelSection title="Available">
+      </DialogControlsSection>
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>Available</DialogControlsSectionHeader>
         {groups.available.length === 0 ? (
           <Empty />
         ) : (
           groups.available.map((d) => <AvailableRow key={d.id} d={d} busy={pending.has(d.id)} onPair={onPair} />)
         )}
-      </PanelSection>
-      <PanelSection title="Remembered">
+      </DialogControlsSection>
+      <DialogControlsSection>
+        <DialogControlsSectionHeader>Remembered</DialogControlsSectionHeader>
         {groups.remembered.length === 0 ? (
           <Empty />
         ) : (
           groups.remembered.map((d) => <RememberedRow key={d.id} d={d} onDone={() => void refresh()} />)
         )}
-      </PanelSection>
+      </DialogControlsSection>
       {refreshButton}
-    </Page>
+    </DialogBody>
   );
 }

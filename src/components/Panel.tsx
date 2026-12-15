@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ButtonItem, Field, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import { isEnabled, restartDaemon, setEnabled, type Device } from "../api";
 import { BatteryIcon, DeviceIcon, SignalIcon } from "../icons";
@@ -8,6 +8,7 @@ import { ROUTES, devicePath } from "../routes";
 import { useSnapshot } from "../useSnapshot";
 import { byStatus, panelWarnings, type Warning } from "../view";
 import { showPairingDialog } from "./PairingDialog";
+import { useFillHeight } from "./useFillHeight";
 
 const AMBER = "#e0a030";
 const RED = "#ff8a8a";
@@ -86,6 +87,39 @@ function DeviceRow({ d }: { d: Device }) {
   );
 }
 
+// Steam's side panel already pads its bottom edge.
+const BOTTOM_GAP = 0;
+
+/** The panel's rows, then the page links pushed to the bottom of the side panel. */
+function Shell({ nav, children }: { nav: ReactNode; children: ReactNode }) {
+  const { ref, height } = useFillHeight<HTMLDivElement>(BOTTOM_GAP);
+  return (
+    <div ref={ref} style={{ display: "flex", flexDirection: "column", minHeight: height }}>
+      <PanelSection>{children}</PanelSection>
+      <div style={{ marginTop: "auto" }}>
+        <PanelSection>{nav}</PanelSection>
+      </div>
+    </div>
+  );
+}
+
+function Nav() {
+  return (
+    <>
+      <PanelSectionRow>
+        <ButtonItem layout="below" bottomSeparator="none" onClick={() => go(ROUTES.devices)}>
+          Devices
+        </ButtonItem>
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" bottomSeparator="none" onClick={() => go(ROUTES.settings)}>
+          Settings
+        </ButtonItem>
+      </PanelSectionRow>
+    </>
+  );
+}
+
 export function Panel() {
   const { snapshot } = useSnapshot();
   const [enabled, setLocal] = useState<boolean | null>(null);
@@ -125,7 +159,7 @@ export function Panel() {
   const running = enabled && snapshot?.daemon === "running";
 
   return (
-    <PanelSection>
+    <Shell nav={desktop ? null : <Nav />}>
       <PanelSectionRow>
         <ToggleField label="Enable" checked={enabled} disabled={pending || desktop} onChange={toggle} />
       </PanelSectionRow>
@@ -158,21 +192,6 @@ export function Panel() {
           )}
         </>
       )}
-
-      {!desktop && (
-        <>
-          <PanelSectionRow>
-            <ButtonItem layout="below" onClick={() => go(ROUTES.devices)}>
-              Devices
-            </ButtonItem>
-          </PanelSectionRow>
-          <PanelSectionRow>
-            <ButtonItem layout="below" onClick={() => go(ROUTES.settings)}>
-              Settings
-            </ButtonItem>
-          </PanelSectionRow>
-        </>
-      )}
-    </PanelSection>
+    </Shell>
   );
 }

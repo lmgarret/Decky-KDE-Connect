@@ -74,3 +74,28 @@ export function panelWarnings(s: Snapshot, enabled: boolean): Warning[] {
 export function deviceById(s: Snapshot | null, id: string): Device | undefined {
   return s?.devices.find((d) => d.id === id);
 }
+
+/** The device with this id, when it is in the snapshot and connected. */
+export function connectedDevice(s: Snapshot | null, id: string): Device | null {
+  const dev = deviceById(s, id);
+  return dev && dev.status === "connected" ? dev : null;
+}
+
+/**
+ * The page's device entries: connected devices by name, then each device whose
+ * section is open but is no longer connected (from the snapshot, else as last
+ * seen), so its route keeps an entry that says it is gone.
+ */
+export function sidebarDevices(
+  s: Snapshot | null,
+  open: Iterable<string>,
+  lastSeen: ReadonlyMap<string, Device>,
+): Device[] {
+  const out = s ? byStatus(s.devices).connected : [];
+  for (const id of open) {
+    if (out.some((d) => d.id === id)) continue;
+    const d = deviceById(s, id) ?? lastSeen.get(id);
+    if (d) out.push(d);
+  }
+  return out;
+}

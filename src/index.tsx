@@ -1,13 +1,9 @@
-import type { ComponentType } from "react";
 import { addEventListener, definePlugin, removeEventListener, routerHook, toaster } from "@decky/api";
 import { EVENTS, type Toast } from "./api";
 import { KdeConnectIcon } from "./KdeConnectIcon";
 import { Panel } from "./components/Panel";
 import { go } from "./nav";
-import { DevicePage } from "./pages/DevicePage";
-import { DevicesPage } from "./pages/DevicesPage";
-import { PluginSettingsPage } from "./pages/PluginSettingsPage";
-import { SettingsPage } from "./pages/SettingsPage";
+import { KdeConnectPage } from "./pages/KdeConnectPage";
 import { ROUTES } from "./routes";
 
 function showToast(t: Toast) {
@@ -25,14 +21,8 @@ export default definePlugin(() => {
   // Registered at plugin level so toasts show while the Quick Access menu is closed.
   addEventListener<[Toast]>(EVENTS.toast, showToast);
 
-  const pages: Record<(typeof ROUTES)[keyof typeof ROUTES], ComponentType> = {
-    [ROUTES.device]: DevicePage,
-    [ROUTES.plugins]: PluginSettingsPage,
-    [ROUTES.devices]: DevicesPage,
-    [ROUTES.settings]: SettingsPage,
-  };
-  const routes = Object.keys(pages) as (keyof typeof pages)[];
-  for (const path of routes) routerHook.addRoute(path, pages[path], { exact: true });
+  // One route: it also matches every section path below it.
+  routerHook.addRoute(ROUTES.root, KdeConnectPage);
 
   return {
     name: "KDE Connect",
@@ -41,7 +31,7 @@ export default definePlugin(() => {
     icon: <KdeConnectIcon />,
     onDismount() {
       removeEventListener(EVENTS.toast, showToast);
-      for (const path of routes) routerHook.removeRoute(path);
+      routerHook.removeRoute(ROUTES.root);
     },
   };
 });

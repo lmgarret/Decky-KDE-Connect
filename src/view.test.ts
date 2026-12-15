@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Device, Snapshot } from "./api";
-import { batteryLabel, byStatus, deviceById, deviceIcon, panelWarnings, simLabel } from "./view";
+import {
+  batteryLabel,
+  byStatus,
+  connectedDevice,
+  deviceById,
+  deviceIcon,
+  panelWarnings,
+  sidebarDevices,
+  simLabel,
+} from "./view";
 
 function dev(over: Partial<Device> = {}): Device {
   return {
@@ -95,5 +104,31 @@ describe("view", () => {
     expect(deviceById(snap({ devices: [a] }), "a")).toBe(a);
     expect(deviceById(snap({ devices: [a] }), "b")).toBeUndefined();
     expect(deviceById(null, "a")).toBeUndefined();
+  });
+
+  it("connectedDevice only when connected", () => {
+    const a = dev({ id: "a" });
+    const b = dev({ id: "b", status: "remembered" });
+    const s = snap({ devices: [a, b] });
+    expect(connectedDevice(s, "a")).toBe(a);
+    expect(connectedDevice(s, "b")).toBeNull();
+    expect(connectedDevice(s, "c")).toBeNull();
+    expect(connectedDevice(null, "a")).toBeNull();
+  });
+
+  it("sidebarDevices lists connected by name", () => {
+    const z = dev({ id: "z", name: "Zed" });
+    const a = dev({ id: "a", name: "alpha" });
+    const r = dev({ id: "r", name: "Old", status: "remembered" });
+    expect(sidebarDevices(snap({ devices: [z, r, a] }), [], new Map())).toEqual([a, z]);
+    expect(sidebarDevices(null, [], new Map())).toEqual([]);
+  });
+
+  it("sidebarDevices keeps open devices that left", () => {
+    const a = dev({ id: "a", name: "A" });
+    const r = dev({ id: "r", name: "R", status: "remembered" });
+    const gone = dev({ id: "g", name: "Gone" });
+    const seen = new Map([["g", gone]]);
+    expect(sidebarDevices(snap({ devices: [a, r] }), ["a", "r", "g", "x"], seen)).toEqual([a, r, gone]);
   });
 });
