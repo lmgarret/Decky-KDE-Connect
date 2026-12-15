@@ -45,6 +45,8 @@ export interface Toast {
   body: string;
   /** Name of the device the toast came from, when known. */
   device: string | null;
+  /** Phone app that posted a notification, when known. */
+  app: string | null;
 }
 
 export interface Result {
