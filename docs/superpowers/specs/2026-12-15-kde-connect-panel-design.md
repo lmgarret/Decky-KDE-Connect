@@ -15,9 +15,9 @@ Numbers refer to the use-case list agreed during brainstorming.
 - **Connected devices** on the Quick Access panel, each with its device-type icon (smartphone, tablet, laptop, desktop, TV), battery level and charging state (2), and phone signal: network type and strength (3).
 - **Device page** following KDE Connect's device page groups:
   - Information: battery, one row per SIM for signal.
-  - Controls: Receive notifications (9), Receive remote input (11), Receive volume controls (13), Execute remote commands (15), each a plugin on/off with KDE's icon.
+  - Controls: Receive notifications (9), Virtual input (11), System volume (13), Run commands (15), each a plugin on/off with KDE's icon.
   - Actions: Plugin Settings (18), Unpair (17).
-- **Execute remote commands** (15): per device, list, add and remove the commands that device may run on the Deck. This is KDE Connect's own per-device command list.
+- **Run commands** (15): per device, list, add and remove the commands that device may run on the Deck. This is KDE Connect's own per-device command list.
 - **Plugin Settings page** (18): all relevant KDE Connect plugins for that device, with KDE's name, description and icon, each on/off. Includes Pause media during calls (10), Share and receive (14), Battery monitor, Connectivity monitor, Telephony integration.
 - **Devices page** (16, 17): KDE Connect's three sections, Connected, Available and Remembered. Available devices get Request pairing, or Accept and Reject when they asked. Remembered devices get Unpair.
 - **Pairing requests** (16): always a toast plus a warning line on the panel. This is not configurable, which matches KDE Connect.
@@ -36,7 +36,7 @@ Numbers refer to the use-case list agreed during brainstorming.
 ## Anti-goals
 
 - Hard-coded lists of phone apps, or anything else that duplicates state KDE Connect owns. KDE Connect's config and DBus API are the source of truth. The plugin stores only its own settings: Enable, Start on boot and the two toast toggles.
-- Terminology that drifts from KDE Connect. Use KDE's plugin names exactly: "Receive notifications", "Receive remote input", "Receive volume controls", "Execute remote commands", "Pause media during calls", "Battery monitor", "Connectivity monitor", "Share and receive", "Telephony integration". Section names: "Connected", "Available", "Remembered", "Information", "Controls", "Actions". Actions: "Request pairing", "Accept", "Reject", "Unpair", "Plugin Settings".
+- Terminology that drifts from KDE Connect. Use the plugin names of released KDE Connect (23.08 to 25.04, identical across them; master renamed three, owner said either is fine): "Receive notifications", "Virtual input", "System volume", "Run commands", "Pause media during calls", "Battery monitor", "Connectivity monitor", "Share and receive", "Telephony integration". Section names: "Connected", "Available", "Remembered", "Information", "Controls", "Actions". Actions: "Request pairing", "Accept", "Reject", "Unpair", "Plugin Settings".
 - Fighting Plasma's own `kdeconnectd` in Desktop Mode.
 - Breaking what works today: remote input and volume control in Game Mode, and display switching between `:0` and `:1`.
 
@@ -106,7 +106,7 @@ Frontend:
 - **Device page**:
   - Information: rows that appear only when Battery monitor or Connectivity monitor is loaded.
   - Controls: the four plugins with KDE icons and toggles. Receive notifications shows the hint "Choose apps in KDE Connect on your phone".
-  - Execute remote commands, when on: the command list with Add and Remove. Add opens a dialog with Name and Command.
+  - Run commands, when on: the command list with Add and Remove. Add opens a dialog with Name and Command.
   - Actions: Plugin Settings, Unpair (with confirmation).
 - **Plugin Settings page**: the plugins in the Goals list that the device supports (`supportedPlugins`), each with icon, KDE name, KDE description and a toggle.
 - **Devices page**: the three sections as in the prototype, plus Refresh.
