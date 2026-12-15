@@ -26,6 +26,7 @@ XPROP_ARGV = ["xprop", "-d", ":0", "-root"]
 FOCUS_ATOM = "GAMESCOPE_FOCUSED_APP(CARDINAL)"
 GAME_MODE_APP = "769"  # focused app id of the Steam UI: kdeconnectd belongs on :0
 UPTIME_RESET = 60.0  # seconds of uptime after which the back-off starts over
+FOCUS_FALLBACK = 10.0  # seconds of unknown focus after which kdeconnectd starts on :0 anyway
 
 State = Literal["stopped", "running", "desktop"]
 
@@ -93,13 +94,36 @@ def desktop_mode(pgrep: Callable[[str], bool] = _pgrep) -> bool:
     return pgrep("plasmashell")
 
 
-def run_command(argv: list[str]) -> str:
-    """Run a system binary with a clean environment and return its stdout ("" on failure)."""
+def run_command(argv: list[str], env: dict[str, str] | None = None) -> str:
+    """Run a system binary with a clean environment; returns stdout, then stderr (for diagnostics)."""
     try:
-        res = subprocess.run(argv, capture_output=True, env=system_env(), timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return res.stdout.decode("utf-8", errors="replace")
+        res = subprocess.run(argv, capture_output=True, env=env or system_env(), timeout=5)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"{argv[0]}: {e}"
+    return (res.stdout + res.stderr).decode("utf-8", errors="replace")
+
+
+def xauthority(uid: int, runtime_root: str = "/run/user") -> str | None:
+    """Gamescope's X cookie for the deck user (newest /run/user/<uid>/xauth_*), if any."""
+    try:
+        d = Path(runtime_root) / str(uid)
+        cookies = sorted(d.glob("xauth_*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return None
+    return str(cookies[0]) if cookies else None
+
+
+def run_xprop(argv: list[str]) -> str:
+    """run_command with an X cookie: root has none of its own for gamescope's Xwayland."""
+    env = system_env()
+    if "XAUTHORITY" not in env:
+        try:
+            cookie = xauthority(_deck_uid())
+        except KeyError:
+            cookie = None
+        if cookie:
+            env["XAUTHORITY"] = cookie
+    return run_command(argv, env)
 
 
 class Process(Protocol):
@@ -156,7 +180,7 @@ def _deck_uid() -> int:
 class Supervisor:
     def __init__(self, script: Path,
                  spawn: Callable[[list[str]], Process] = ScriptProcess.spawn,
-                 run: Callable[[list[str]], str] = run_command,
+                 run: Callable[[list[str]], str] = run_xprop,
                  log: Logger | None = None,
                  backoff: tuple[float, ...] = (1, 2, 5, 10, 30),
                  *,
@@ -189,6 +213,7 @@ class Supervisor:
         self.state: State = "stopped"
         self.restarts = 0  # unexpected exits since the plugin loaded
         self._notified: tuple[State, str | None] = ("stopped", None)
+        self._focus_unknown_since: float | None = None
 
     @property
     def enabled(self) -> bool:
@@ -241,11 +266,14 @@ class Supervisor:
         if self._proc is not None and self._proc.poll() is not None:
             await self._on_unexpected_exit()
 
-        display = focused_display(await asyncio.to_thread(self._run, XPROP_ARGV))
+        output = await asyncio.to_thread(self._run, XPROP_ARGV)
+        display = focused_display(output)
         if display is None:
-            if self.state == "desktop":
-                await self._set_state("stopped")
-            return  # focus unknown: keep whatever runs, try again next tick
+            display = await self._unknown_focus(output)
+            if display is None:
+                return  # keep whatever runs, try again next tick
+        else:
+            self._focus_unknown_since = None
 
         if self._proc is not None:
             if display != self.display:
@@ -258,6 +286,18 @@ class Supervisor:
             await self._start(display)
         elif self.state == "desktop":
             await self._set_state("stopped")
+
+    async def _unknown_focus(self, output: str) -> str | None:
+        """Focus unreadable: log why once, then after FOCUS_FALLBACK start on :0 rather than never."""
+        now = self._clock()
+        if self._focus_unknown_since is None:
+            self._focus_unknown_since = now
+            self._log.warning("Cannot read the focused app from xprop: %r", output.strip()[:300])
+        if self.state == "desktop":
+            await self._set_state("stopped")
+        if self._proc is not None or now - self._focus_unknown_since < FOCUS_FALLBACK:
+            return None
+        return self.display or ":0"
 
     async def _on_unexpected_exit(self) -> None:
         proc = self._proc

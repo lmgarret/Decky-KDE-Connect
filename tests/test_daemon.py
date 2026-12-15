@@ -415,3 +415,37 @@ def test_kill_stray_daemons_real_process(tmp_path, monkeypatch):
         if proc.poll() is None:
             proc.kill()
     assert daemon.kill_stray_daemons() == 0
+
+
+async def test_unknown_focus_falls_back_to_display_0(caplog):
+    w = World()
+    w.xprop = "xprop: unable to open display ':0'\n"
+    sup = w.supervisor()
+    with caplog.at_level(logging.WARNING, logger="test-daemon"):
+        await sup.set_enabled(True)
+        await sup.tick()
+    assert w.procs == []
+    assert sum("unable to open display" in r.getMessage() for r in caplog.records) == 1
+    w.now += daemon.FOCUS_FALLBACK
+    await sup.tick()
+    assert w.procs[0].argv[2] == ":0" and sup.state == "running"
+    w.xprop = FOCUS_OTHER
+    await sup.tick()
+    assert w.procs[-1].argv[2] == ":1"
+
+
+def test_xauthority_picks_newest_cookie(tmp_path):
+    d = tmp_path / "1000"
+    d.mkdir()
+    assert daemon.xauthority(1000, str(tmp_path)) is None
+    old, new = d / "xauth_old", d / "xauth_new"
+    old.write_text("")
+    new.write_text("")
+    os.utime(old, (1, 1))
+    assert daemon.xauthority(1000, str(tmp_path)) == str(new)
+    assert daemon.xauthority(1001, str(tmp_path)) is None
+
+
+def test_run_command_reports_errors():
+    assert daemon.run_command(["/nonexistent/xprop"]).startswith("/nonexistent/xprop: ")
+    assert "oops" in daemon.run_command(["bash", "-c", "echo oops >&2; exit 1"])
