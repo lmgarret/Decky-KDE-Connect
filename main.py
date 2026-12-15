@@ -1,4 +1,4 @@
-import decky_plugin
+import decky
 from pathlib import Path
 import json
 import os
@@ -9,7 +9,7 @@ import time
 import asyncio
 import traceback
 
-logger = decky_plugin.logger
+logger = decky.logger
 
 # Decky runs from a PyInstaller bundle that sets LD_LIBRARY_PATH to its own
 # libraries. System binaries (bash, xprop, kdeconnectd) then load the wrong
@@ -20,8 +20,8 @@ def _system_env():
     env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     return env
 
-std_out_file = open(Path(decky_plugin.DECKY_PLUGIN_LOG_DIR) / "std-out.log", "w")
-std_err_file = open(Path(decky_plugin.DECKY_PLUGIN_LOG_DIR) / "std-err.log", "w")
+std_out_file = open(Path(decky.DECKY_PLUGIN_LOG_DIR) / "std-out.log", "w")
+std_err_file = open(Path(decky.DECKY_PLUGIN_LOG_DIR) / "std-err.log", "w")
 
 class Plugin:
     _enabled = False
@@ -31,8 +31,8 @@ class Plugin:
 
     async def kdeconnect_runner(self):
         await asyncio.sleep(10)
-        decky_plugin.logger.info("KDE Connecter started")
-        script_path = str(Path(decky_plugin.DECKY_PLUGIN_DIR) / "run_kde_connect.sh")
+        decky.logger.info("KDE Connecter started")
+        script_path = str(Path(decky.DECKY_PLUGIN_DIR) / "defaults" / "run_kde_connect.sh")
         last_display = None
         proc = None
         while True:
@@ -76,6 +76,6 @@ class Plugin:
         try:
             loop = asyncio.get_event_loop()
             Plugin._runner_task = loop.create_task(Plugin.kdeconnect_runner(self))
-            decky_plugin.logger.info("Initialized")
+            decky.logger.info("Initialized")
         except Exception:
-            decky_plugin.logger.exception("main")
+            decky.logger.exception("main")

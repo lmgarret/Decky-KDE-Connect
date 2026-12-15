@@ -1,10 +1,15 @@
 {
   "name": "KDE Connect",
   "author": "Jariullah Safi",
-  "flags": ["debug"],
+  "flags": [
+    "root"
+  ],
   "publish": {
-    "tags": ["control"],
+    "tags": [
+      "control"
+    ],
     "description": "A plugin for running KDE Connect in gamemode",
     "image": "https://github.com/safijari/Decky-KDE-Connect/raw/main/kde_screenshot.png"
-  }
+  },
+  "api_version": 1
 }

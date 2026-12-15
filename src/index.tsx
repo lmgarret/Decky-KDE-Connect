@@ -1,60 +1,40 @@
-import {
-  ButtonItem,
-  definePlugin,
-  DialogButton,
-  Menu,
-  MenuItem,
-  PanelSection,
-  PanelSectionRow,
-  ToggleField,
-  Router,
-  ServerAPI,
-  showContextMenu,
-  staticClasses,
-} from "decky-frontend-lib";
-import { VFC, useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
+import { callable, definePlugin } from "@decky/api";
 import { KdeConnectIcon } from "./KdeConnectIcon";
 
-const Content: VFC<{ serverAPI: ServerAPI }> = ({ serverAPI }) => {
-  const [enabled, setEnabled] = useState<boolean>(false);
+const isEnabled = callable<[], boolean>("is_enabled");
+const setEnabled = callable<[enabled: boolean], void>("set_enabled");
 
-  const onClick = async (e: boolean) => {
-      serverAPI.callPluginMethod('set_enabled', { enabled: e });
-  };
+function Content() {
+  const [enabled, setLocal] = useState(false);
 
-  const initState = async () => {
-    const getIsEnabledResponse = await serverAPI.callPluginMethod('is_enabled', {});
-    setEnabled(getIsEnabledResponse.result as boolean);
-  }
+  useEffect(() => {
+    void isEnabled().then(setLocal);
+  }, []);
 
-    useEffect(() => {
-            initState();
-    }, []);
   return (
     <PanelSection>
       <PanelSectionRow>
-      <ToggleField
-              label="Enable"
-              checked={enabled}
-              onChange={(e) => { setEnabled(e); onClick(e); }}
-      />
+        <ToggleField
+          label="Enable"
+          checked={enabled}
+          onChange={(on: boolean) => {
+            setLocal(on);
+            void setEnabled(on);
+          }}
+        />
       </PanelSectionRow>
       <PanelSectionRow>
         <div>You need to pair it first in desktop mode.</div>
       </PanelSectionRow>
-      <PanelSectionRow>
-        <div>Remember to turn it off when you are not using it!</div>
-      </PanelSectionRow>
     </PanelSection>
   );
-};
+}
 
-export default definePlugin((serverApi: ServerAPI) => {
-  return {
-    title: <div className={staticClasses.Title}>KDE Connect</div>,
-    content: <Content serverAPI={serverApi} />,
-    icon: <KdeConnectIcon />,
-    onDismount() {
-    },
-  };
-});
+export default definePlugin(() => ({
+  name: "KDE Connect",
+  titleView: <div>KDE Connect</div>,
+  content: <Content />,
+  icon: <KdeConnectIcon />,
+}));
